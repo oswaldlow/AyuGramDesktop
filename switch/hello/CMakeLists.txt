@@ -13,7 +13,9 @@ qt_add_executable(qt_nx_test main.cpp)
 target_link_libraries(qt_nx_test PRIVATE Qt6::Widgets)
 qt_import_plugins(qt_nx_test INCLUDE Qt6::QHorizonIntegrationPlugin)
 # The SVG image plugin (imported by default) inflates .svgz with zlib.
-target_link_libraries(qt_nx_test PRIVATE z)
+# Static libraries resolve left to right: zlib must come after QtSvg, so it
+# rides on QtCore, which is linked last.
+set_property(TARGET Qt6::Core APPEND PROPERTY INTERFACE_LINK_LIBRARIES z)
 
 
 nx_generate_nacp(qt_nx_test.nacp
