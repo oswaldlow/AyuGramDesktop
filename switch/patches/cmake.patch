@@ -163,13 +163,14 @@ index 1b56182..aea4d98 100644
                  INCLUDE
                      Qt::QGtk3ThemePlugin
 diff --git a/nice_target_sources.cmake b/nice_target_sources.cmake
-index aa24595..e00c4f7 100644
+index aa24595..7374522 100644
 --- a/nice_target_sources.cmake
 +++ b/nice_target_sources.cmake
-@@ -17,6 +17,12 @@ function(nice_target_sources target_name src_loc)
+@@ -17,6 +17,13 @@ function(nice_target_sources target_name src_loc)
              set(writing_now ${entry})
          else()
              set(full_name ${src_loc}/${entry})
++            set(group_name ${full_name})
 +            if (HORIZON)
 +                file(RELATIVE_PATH horizon_rel ${horizon_repo_loc} ${full_name})
 +                if (EXISTS ${horizon_overrides_loc}/${horizon_rel})
@@ -179,6 +180,18 @@ index aa24595..e00c4f7 100644
              if (${entry} MATCHES "(^|/)win/" OR ${entry} MATCHES "(^|/)winrc/" OR ${entry} MATCHES "(^|/)windows/" OR ${entry} MATCHES "[_\\/]win\\.")
                  list(APPEND not_mac_sources ${full_name})
                  list(APPEND not_linux_sources ${full_name})
+@@ -39,9 +46,9 @@ function(nice_target_sources target_name src_loc)
+                 message(FATAL_ERROR "Unknown sources scope for target ${target_name}")
+             endif()
+             if (${src_loc} MATCHES "/Resources$")
+-                source_group(TREE ${src_loc} PREFIX Resources FILES ${full_name})
++                source_group(TREE ${src_loc} PREFIX Resources FILES ${group_name})
+             else()
+-                source_group(TREE ${src_loc} PREFIX Sources FILES ${full_name})
++                source_group(TREE ${src_loc} PREFIX Sources FILES ${group_name})
+             endif()
+         endif()
+     endforeach()
 diff --git a/variables.cmake b/variables.cmake
 index d1f5ec8..d674c7f 100644
 --- a/variables.cmake
