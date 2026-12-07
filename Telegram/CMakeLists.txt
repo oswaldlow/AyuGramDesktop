@@ -4,6 +4,15 @@
 # For license and copyright information please follow this link:
 # https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
+if (DESKTOP_APP_HOST_CODEGEN)
+    # Switch build, first pass: just the code generators, for this machine.
+    add_subdirectory(lib_rpl)
+    add_subdirectory(lib_crl)
+    add_subdirectory(lib_base)
+    add_subdirectory(codegen)
+    return()
+endif()
+
 add_executable(Telegram WIN32 MACOSX_BUNDLE)
 init_non_host_target(Telegram)
 

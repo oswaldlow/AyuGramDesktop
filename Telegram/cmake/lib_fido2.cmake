@@ -114,6 +114,10 @@ if (WIN32)
 elseif (APPLE)
     list(APPEND fido2_sources
         ${fido2_src}/hid_osx.c)
+elseif (HORIZON)
+    # Nintendo Switch: no USB security keys (switch/overrides/fido2).
+    list(APPEND fido2_sources
+        ${CMAKE_SOURCE_DIR}/switch/overrides/fido2/hid_horizon.c)
 else()
     list(APPEND fido2_sources
         ${fido2_src}/hid_linux.c
@@ -238,6 +242,7 @@ elseif (APPLE)
     PRIVATE
         CoreFoundation
         IOKit)
+elseif (HORIZON)
 else()
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(TDESKTOP_UDEV REQUIRED IMPORTED_TARGET libudev)
