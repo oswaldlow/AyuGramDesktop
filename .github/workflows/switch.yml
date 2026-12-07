@@ -30,9 +30,9 @@ jobs:
           cmake --version | head -1
           ls /opt/devkitpro/cmake/Switch.cmake /opt/devkitpro/libnx/lib/libnx.a
 
-      - name: Cache Switch Qt
+      - name: Restore Switch Qt
         id: qtcache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: /opt/qt-switch
           key: qt-switch-${{ hashFiles('switch/qt/**') }}
@@ -40,6 +40,15 @@ jobs:
       - name: Build Qt for Switch
         if: steps.qtcache.outputs.cache-hit != 'true'
         run: bash switch/qt/build-qt.sh
+
+      # Saved as soon as Qt is built, so a failure later in the job (the app)
+      # does not throw the Qt build away.
+      - name: Save Switch Qt
+        if: steps.qtcache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /opt/qt-switch
+          key: qt-switch-${{ hashFiles('switch/qt/**') }}
 
       - name: Keep the Qt build log
         if: failure()
