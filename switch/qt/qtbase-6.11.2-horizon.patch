@@ -49,10 +49,10 @@ index 00000000..36a67b82
 +load(qt_config)
 diff --git a/mkspecs/devices/horizon-switch-g++/qplatformdefs.h b/mkspecs/devices/horizon-switch-g++/qplatformdefs.h
 new file mode 100644
-index 00000000..2378743b
+index 00000000..0b104f86
 --- /dev/null
 +++ b/mkspecs/devices/horizon-switch-g++/qplatformdefs.h
-@@ -0,0 +1,38 @@
+@@ -0,0 +1,71 @@
 +// Copyright (C) 2026 The Qt Company Ltd.
 +// SPDX-License-Identifier: LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
 +
@@ -80,6 +80,39 @@ index 00000000..2378743b
 +#  define ntohl(x) __builtin_bswap32((uint32_t)(x))
 +#  define htons(x) __builtin_bswap16((uint16_t)(x))
 +#  define ntohs(x) __builtin_bswap16((uint16_t)(x))
++#endif
++
++#if __has_include(<sys/ioctl.h>)
++#  include <sys/ioctl.h>
++#elif defined(__cplusplus)
++extern "C" int ioctl(int fd, int request, ...);
++#endif
++#if __has_include(<sys/filio.h>)
++#  include <sys/filio.h>
++#endif
++// The console's sockets are FreeBSD's; these are FreeBSD's values.
++#ifndef FIONREAD
++#  define FIONREAD 0x4004667f
++#endif
++#ifndef IPV6_RECVPKTINFO
++#  define IPV6_RECVPKTINFO 36
++#endif
++#ifndef IPV6_RECVHOPLIMIT
++#  define IPV6_RECVHOPLIMIT 37
++#endif
++#ifndef IPV6_PKTINFO
++#  define IPV6_PKTINFO 46
++#  define QT_HORIZON_NEED_IN6_PKTINFO
++#endif
++#ifndef IPV6_HOPLIMIT
++#  define IPV6_HOPLIMIT 47
++#endif
++#ifdef QT_HORIZON_NEED_IN6_PKTINFO
++struct in6_pktinfo
++{
++    struct in6_addr ipi6_addr;
++    unsigned int ipi6_ifindex;
++};
 +#endif
 +
 +#include "../../common/posix/qplatformdefs.h"
