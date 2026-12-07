@@ -82,5 +82,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: qt-nx-test
-          path: build-hello/qt_nx_test.nro
+          path: |
+            build-hello/qt_nx_test.nro
+            build-hello/qt_nx_test.elf
           if-no-files-found: error
