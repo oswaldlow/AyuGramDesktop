@@ -1,3 +1,27 @@
+diff --git a/tdutils/td/utils/AsyncFileLog.cpp b/tdutils/td/utils/AsyncFileLog.cpp
+--- a/tdutils/td/utils/AsyncFileLog.cpp
++++ b/tdutils/td/utils/AsyncFileLog.cpp
+@@ -15,7 +15,7 @@
+ 
+ namespace td {
+ 
+-#if !TD_THREAD_UNSUPPORTED
++#if !TD_THREAD_UNSUPPORTED && !TD_EVENTFD_UNSUPPORTED
+ 
+ Status AsyncFileLog::init(string path, int64 rotate_threshold, bool redirect_stderr) {
+   CHECK(path_.empty());
+diff --git a/tdutils/td/utils/AsyncFileLog.h b/tdutils/td/utils/AsyncFileLog.h
+--- a/tdutils/td/utils/AsyncFileLog.h
++++ b/tdutils/td/utils/AsyncFileLog.h
+@@ -15,7 +15,7 @@
+ 
+ namespace td {
+ 
+-#if !TD_THREAD_UNSUPPORTED
++#if !TD_THREAD_UNSUPPORTED && !TD_EVENTFD_UNSUPPORTED
+ 
+ class AsyncFileLog final : public LogInterface {
+  public:
 diff --git a/tdutils/td/utils/port/config.h b/tdutils/td/utils/port/config.h
 --- a/tdutils/td/utils/port/config.h
 +++ b/tdutils/td/utils/port/config.h

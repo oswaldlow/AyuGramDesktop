@@ -46,8 +46,8 @@ cmake_switch() {
         -DCMAKE_PREFIX_PATH="$DEPS_PREFIX" \
         -DCMAKE_FIND_ROOT_PATH="$DEPS_PREFIX;/opt/devkitpro/portlibs/switch" \
         -DBUILD_SHARED_LIBS=OFF \
-        -DCMAKE_C_STANDARD_INCLUDE_DIRECTORIES="$HERE/include" \
-        -DCMAKE_CXX_STANDARD_INCLUDE_DIRECTORIES="$HERE/include" \
+        -DCMAKE_C_STANDARD_INCLUDE_DIRECTORIES="$HERE/include;/opt/devkitpro/libnx/include;/opt/devkitpro/portlibs/switch/include" \
+        -DCMAKE_CXX_STANDARD_INCLUDE_DIRECTORIES="$HERE/include;/opt/devkitpro/libnx/include;/opt/devkitpro/portlibs/switch/include" \
         "$@" > "$build.configure.log" 2>&1 \
         || { tail -60 "$build.configure.log"; exit 1; }
     cmake --build "$build" --parallel "$JOBS" -- -k 0 > "$build.build.log" 2>&1 \
