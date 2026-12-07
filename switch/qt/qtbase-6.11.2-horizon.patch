@@ -1,3 +1,30 @@
+diff --git a/cmake/FindGLESv2.cmake b/cmake/FindGLESv2.cmake
+index b28d8a14..763b3e18 100644
+--- a/cmake/FindGLESv2.cmake
++++ b/cmake/FindGLESv2.cmake
+@@ -21,6 +21,13 @@ else()
+     set(_includes "${CMAKE_REQUIRED_INCLUDES}")
+     list(APPEND CMAKE_REQUIRED_INCLUDES "${GLESv2_INCLUDE_DIR}")
+ 
++    # Nintendo Switch: Mesa is static, so its own dependencies are needed to
++    # link anything against libGLESv2.
++    if(CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
++        set(_qt_horizon_gl_deps EGL glapi drm_nouveau nx)
++        list(APPEND CMAKE_REQUIRED_LIBRARIES ${_qt_horizon_gl_deps})
++    endif()
++
+     find_package(PlatformGraphics QUIET)
+     if(TARGET PlatformGraphics::PlatformGraphics)
+         platform_graphics_extend_check_cxx_source_required_variables()
+@@ -86,5 +93,8 @@ if(GLESv2_FOUND AND NOT TARGET GLESv2::GLESv2)
+         elseif(EGL_LIBRARY)
+             target_link_libraries(GLESv2::GLESv2 INTERFACE "${EGL_LIBRARY}")
+         endif()
++        if(CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
++            target_link_libraries(GLESv2::GLESv2 INTERFACE EGL glapi drm_nouveau nx)
++        endif()
+     endif()
+ endif()
 diff --git a/cmake/QtPlatformSupport.cmake b/cmake/QtPlatformSupport.cmake
 index 071711a5..946e03fa 100644
 --- a/cmake/QtPlatformSupport.cmake

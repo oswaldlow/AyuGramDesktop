@@ -13,9 +13,6 @@ qt_add_executable(qt_nx_test main.cpp)
 target_link_libraries(qt_nx_test PRIVATE Qt6::Widgets)
 qt_import_plugins(qt_nx_test INCLUDE Qt6::QHorizonIntegrationPlugin)
 
-# Qt is built with OpenGL ES headers (AyuGram Desktop needs QtOpenGL); Mesa
-# for the Switch is static, so its own dependencies are named here.
-target_link_libraries(qt_nx_test PRIVATE EGL glapi drm_nouveau)
 
 nx_generate_nacp(qt_nx_test.nacp
     NAME "Qt NX Test"
