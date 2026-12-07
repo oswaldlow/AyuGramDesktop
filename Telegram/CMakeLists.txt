@@ -85,6 +85,14 @@ endif()
 
 set_target_properties(Telegram PROPERTIES AUTOMOC ON)
 
+if (HORIZON)
+    # Stand-ins for what Qt for the Switch is built without (local sockets).
+    target_sources(Telegram PRIVATE
+        ${CMAKE_SOURCE_DIR}/switch/app/horizon_local_socket.cpp
+        ${CMAKE_SOURCE_DIR}/switch/app/horizon_local_socket.h
+    )
+endif()
+
 target_link_libraries(Telegram
 PRIVATE
     tdesktop::lib_fido2

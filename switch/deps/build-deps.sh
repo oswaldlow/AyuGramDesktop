@@ -118,7 +118,8 @@ build_openh264() {
     cd "$WORK/openh264"
     make -j"$JOBS" OS=linux ARCH=arm64 USE_ASM=No \
         CC=aarch64-none-elf-gcc CXX=aarch64-none-elf-g++ AR=aarch64-none-elf-ar \
-        CFLAGS_OPT="-O2" CFLAGS="$ARCH -I/opt/devkitpro/libnx/include -I$HERE/include" \
+        CFLAGS_OPT="-O2" CFLAGS="$ARCH -I/opt/devkitpro/libnx/include -I$HERE/include \
+            -D'pthread_attr_setscope(a,b)=0' -D'pthread_attr_setschedpolicy(a,b)=0'" \
         PREFIX="$DEPS_PREFIX" libraries install-static -k > build.log 2>&1 \
         || { grep -E "error|undefined" build.log | sort -u | head -80; tail -20 build.log; return 1; }
 }

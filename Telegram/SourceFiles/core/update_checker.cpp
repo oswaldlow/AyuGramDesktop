@@ -41,7 +41,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <ksandbox.h>
 
-#if !defined Q_OS_WIN && !defined Q_OS_MAC
+#if !defined Q_OS_WIN && !defined Q_OS_MAC && !defined DESKTOP_APP_HORIZON
 #include "base/platform/linux/base_linux_xdp_utilities.h"
 
 #include <flatpakportal/flatpakportal.hpp>
@@ -76,7 +76,7 @@ constexpr auto kMaxResponseSize = 1024 * 1024;
 // 64-bit (base << 32 | counter) version. 0x7FFFFFFF is the alpha marker.
 constexpr auto kVersionFileCanaryMarker = quint32(0x7FFFFFFE);
 
-#if !defined Q_OS_WIN && !defined Q_OS_MAC
+#if !defined Q_OS_WIN && !defined Q_OS_MAC && !defined DESKTOP_APP_HORIZON
 constexpr auto kFlatpakPortalService = "org.freedesktop.portal.Flatpak";
 constexpr auto kFlatpakPortalObjectPath = "/org/freedesktop/portal/Flatpak";
 constexpr auto kFlatpakUpdated = "/app/.updated"_cs;
@@ -103,7 +103,7 @@ using VersionChar = wchar_t;
 
 using Loader = MTP::AbstractDedicatedLoader;
 
-#if !defined Q_OS_WIN && !defined Q_OS_MAC
+#if !defined Q_OS_WIN && !defined Q_OS_MAC && !defined DESKTOP_APP_HORIZON
 using namespace gi::repository;
 namespace GObject = gi::repository::GObject;
 #endif // !Q_OS_WIN && !Q_OS_MAC
@@ -262,7 +262,7 @@ private:
 
 };
 
-#if !defined Q_OS_WIN && !defined Q_OS_MAC
+#if !defined Q_OS_WIN && !defined Q_OS_MAC && !defined DESKTOP_APP_HORIZON
 class FlatpakChecker : public Checker {
 public:
 	FlatpakChecker(bool testing);
@@ -1579,7 +1579,7 @@ Fn<void(const MTP::Error &error)> MtpChecker::failHandler() {
 	};
 }
 
-#if !defined Q_OS_WIN && !defined Q_OS_MAC
+#if !defined Q_OS_WIN && !defined Q_OS_MAC && !defined DESKTOP_APP_HORIZON
 FlatpakChecker::FlatpakChecker(bool testing)
 : Checker(testing)
 , _watcher({u"/app"_q}) {
@@ -1961,7 +1961,7 @@ void Updater::start(bool forceWait) {
 	}
 
 	if (KSandbox::isFlatpak()) {
-#if !defined Q_OS_WIN && !defined Q_OS_MAC
+#if !defined Q_OS_WIN && !defined Q_OS_MAC && !defined DESKTOP_APP_HORIZON
 		if (!_flatpakImplementation.checker) {
 			startImplementation(
 				&_flatpakImplementation,

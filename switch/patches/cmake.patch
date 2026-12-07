@@ -55,10 +55,10 @@ index ca50ae2..646caf6 100644
          util/kshell.cpp
 diff --git a/horizon.cmake b/horizon.cmake
 new file mode 100644
-index 0000000..ca8e2b0
+index 0000000..f4a6810
 --- /dev/null
 +++ b/horizon.cmake
-@@ -0,0 +1,81 @@
+@@ -0,0 +1,85 @@
 +# Nintendo Switch (Horizon OS) homebrew build of AyuGram Desktop.
 +#
 +# The Switch is built as a "Linux" target (LINUX=1, so the POSIX code paths
@@ -138,8 +138,12 @@ index 0000000..ca8e2b0
 +endif()
 +
 +add_compile_definitions(DESKTOP_APP_HORIZON _GNU_SOURCE)
-+# POSIX headers Horizon lacks (sys/uio.h, sys/mman.h, dlfcn.h, endian.h...).
-+include_directories(BEFORE SYSTEM ${horizon_repo_loc}/switch/deps/include)
++# POSIX headers Horizon lacks (sys/uio.h, sys/mman.h, dlfcn.h, endian.h...)
++# and stand-ins for desktop-only ones (ksandbox.h). Not SYSTEM: GCC searches
++# every -I directory before any -isystem one, and these must come first.
++include_directories(BEFORE
++    ${horizon_repo_loc}/switch/app/include
++    ${horizon_repo_loc}/switch/deps/include)
 diff --git a/init_target.cmake b/init_target.cmake
 index 1b56182..aea4d98 100644
 --- a/init_target.cmake
