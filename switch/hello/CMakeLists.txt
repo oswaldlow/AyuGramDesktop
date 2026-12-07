@@ -12,6 +12,8 @@ find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
 qt_add_executable(qt_nx_test main.cpp)
 target_link_libraries(qt_nx_test PRIVATE Qt6::Widgets)
 qt_import_plugins(qt_nx_test INCLUDE Qt6::QHorizonIntegrationPlugin)
+# The SVG image plugin (imported by default) inflates .svgz with zlib.
+target_link_libraries(qt_nx_test PRIVATE z)
 
 
 nx_generate_nacp(qt_nx_test.nacp
