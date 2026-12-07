@@ -87,6 +87,15 @@ if [ ! -f "$DEPS_PREFIX/lib/cmake/tde2e/tde2eConfig.cmake" ]; then
         -DZLIB_INCLUDE_DIR=/opt/devkitpro/portlibs/switch/include
 fi
 
+# ── Boost.Regex, header-only (standalone mode needs no other Boost) ────────
+if [ ! -f "$DEPS_PREFIX/include/boost-regex/boost/regex.hpp" ]; then
+    echo "== Boost.Regex 1.90 (headers)"
+    rm -rf "$WORK/boost-regex"
+    git clone -q -b boost-1.90.0 --depth 1 https://github.com/boostorg/regex.git "$WORK/boost-regex"
+    mkdir -p "$DEPS_PREFIX/include/boost-regex"
+    cp -r "$WORK/boost-regex/include/boost" "$DEPS_PREFIX/include/boost-regex/"
+fi
+
 # ── tlottie stand-in (see tlottie-stub/tlottie.h) ───────────────────────────
 if [ ! -f "$DEPS_PREFIX/lib/libtlottie.a" ]; then
     echo "== tlottie (stand-in)"

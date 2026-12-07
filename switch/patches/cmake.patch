@@ -16,12 +16,31 @@ index 27691c2..ae2cceb 100644
          OR NOT ${name} IN_LIST desktop_app_skip_libs)
          add_subdirectory(${name})
      endif()
+diff --git a/external/boost/CMakeLists.txt b/external/boost/CMakeLists.txt
+index 7a4e811..2d08d5b 100644
+--- a/external/boost/CMakeLists.txt
++++ b/external/boost/CMakeLists.txt
+@@ -13,6 +13,14 @@ INTERFACE
+     BOOST_REGEX_NO_W32
+ )
+ 
++if (HORIZON)
++    # Nintendo Switch: Boost.Regex header-only in standalone mode.
++    find_path(DESKTOP_APP_BOOST_REGEX_INCLUDE boost/regex.hpp PATH_SUFFIXES boost-regex REQUIRED)
++    target_include_directories(external_boost_regex SYSTEM INTERFACE ${DESKTOP_APP_BOOST_REGEX_INCLUDE})
++    target_compile_definitions(external_boost_regex INTERFACE BOOST_REGEX_STANDALONE)
++    return()
++endif()
++
+ if (DESKTOP_APP_USE_PACKAGED OR LINUX)
+     find_package(Boost COMPONENTS regex REQUIRED)
+     target_link_libraries(external_boost_regex INTERFACE Boost::regex)
 diff --git a/horizon.cmake b/horizon.cmake
 new file mode 100644
-index 0000000..32d46d9
+index 0000000..ffc3dd8
 --- /dev/null
 +++ b/horizon.cmake
-@@ -0,0 +1,73 @@
+@@ -0,0 +1,71 @@
 +# Nintendo Switch (Horizon OS) homebrew build of AyuGram Desktop.
 +#
 +# The Switch is built as a "Linux" target (LINUX=1, so the POSIX code paths
@@ -80,11 +99,9 @@ index 0000000..32d46d9
 +#   glib, pango: Linux desktop integration
 +#   webrtc, rnnoise, openh264: voice and video calls (not in the first version)
 +#   cld3: language detection (needs protobuf)
-+#   boost: Boost.Regex, unused here
 +set(horizon_skip_libs dispatch)
 +set(horizon_stub_libs
 +    angle
-+    boost
 +    cld3
 +    crash_reports
 +    glib

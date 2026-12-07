@@ -60,6 +60,8 @@ else()
         desktop-app::lib_crl
         desktop-app::external_glib
     )
-    include(${cmake_helpers_loc}/external/glib/generate_dbus.cmake)
-    generate_dbus(td_webauthn org.bluez. Bluez ${src_loc}/webauthn/org.bluez.xml)
+    if (NOT HORIZON)
+        include(${cmake_helpers_loc}/external/glib/generate_dbus.cmake)
+        generate_dbus(td_webauthn org.bluez. Bluez ${src_loc}/webauthn/org.bluez.xml)
+    endif()
 endif()
