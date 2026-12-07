@@ -18,10 +18,10 @@ index 27691c2..ae2cceb 100644
      endif()
 diff --git a/horizon.cmake b/horizon.cmake
 new file mode 100644
-index 0000000..64d76f8
+index 0000000..32d46d9
 --- /dev/null
 +++ b/horizon.cmake
-@@ -0,0 +1,71 @@
+@@ -0,0 +1,73 @@
 +# Nintendo Switch (Horizon OS) homebrew build of AyuGram Desktop.
 +#
 +# The Switch is built as a "Linux" target (LINUX=1, so the POSIX code paths
@@ -61,6 +61,8 @@ index 0000000..64d76f8
 +endif()
 +
 +set(HORIZON 1)
++# project() sets CMake's own LINUX (false here) over validate_special_target's.
++set(LINUX 1)
 +
 +set(DESKTOP_APP_DISABLE_CRASH_REPORTS ON CACHE BOOL "" FORCE)
 +set(DESKTOP_APP_DISABLE_AUTOUPDATE ON CACHE BOOL "" FORCE)
