@@ -96,6 +96,59 @@ if [ ! -f "$DEPS_PREFIX/include/boost-regex/boost/regex.hpp" ]; then
     cp -r "$WORK/boost-regex/include/boost" "$DEPS_PREFIX/include/boost-regex/"
 fi
 
+# ── Heavy libraries, tried in "soft" mode ──────────────────────────────────
+# WebRTC (calls, voice messages) and OpenH264 are large ports. A failure is
+# reported and the rest of the set is still cached, so AyuGram Desktop's own
+# build goes on (with its calls code failing) while they are worked on.
+soft() {
+    local name=$1; shift
+    if ( "$@" ); then
+        echo "   $name: ok"
+    else
+        echo "::warning::$name did not build for the Switch (see the log above)"
+    fi
+}
+
+# ── OpenH264 (H.264 for video calls, used by WebRTC) ───────────────────────
+build_openh264() {
+    set -euo pipefail
+    echo "== OpenH264 2.6.0"
+    rm -rf "$WORK/openh264"
+    git clone -q -b v2.6.0 --depth 1 https://github.com/cisco/openh264.git "$WORK/openh264"
+    cd "$WORK/openh264"
+    make -j"$JOBS" OS=linux ARCH=arm64 USE_ASM=No \
+        CC=aarch64-none-elf-gcc CXX=aarch64-none-elf-g++ AR=aarch64-none-elf-ar \
+        CFLAGS_OPT="-O2" CFLAGS="$ARCH -I/opt/devkitpro/libnx/include -I$HERE/include" \
+        PREFIX="$DEPS_PREFIX" libraries install-static -k > build.log 2>&1 \
+        || { grep -E "error|undefined" build.log | sort -u | head -80; tail -20 build.log; return 1; }
+}
+if [ ! -f "$DEPS_PREFIX/lib/libopenh264.a" ]; then
+    soft OpenH264 build_openh264
+fi
+
+# ── tg_owt (Telegram's WebRTC; same commit as the official Linux build) ────
+OWT_COMMIT=5c5c71258777d0196dbb3a09cc37d2f56ead28ab
+build_tg_owt() {
+    set -euo pipefail
+    echo "== tg_owt $OWT_COMMIT"
+    rm -rf "$WORK/tg_owt" && mkdir -p "$WORK/tg_owt"
+    git -C "$WORK/tg_owt" init -q
+    git -C "$WORK/tg_owt" remote add origin https://github.com/desktop-app/tg_owt.git
+    git -C "$WORK/tg_owt" fetch -q --depth 1 origin "$OWT_COMMIT"
+    git -C "$WORK/tg_owt" reset -q --hard FETCH_HEAD
+    git -C "$WORK/tg_owt" submodule update -q --init --recursive --depth 1
+    if [ -f "$HERE/tg_owt-horizon.patch" ]; then
+        git -C "$WORK/tg_owt" apply "$HERE/tg_owt-horizon.patch"
+    fi
+    PKG_CONFIG_PATH="$DEPS_PREFIX/lib/pkgconfig" \
+    PKG_CONFIG_LIBDIR="$DEPS_PREFIX/lib/pkgconfig:/opt/devkitpro/portlibs/switch/lib/pkgconfig" \
+    cmake_switch "$WORK/tg_owt" "$WORK/tg_owt-build" \
+        -DTG_OWT_USE_X11=OFF -DTG_OWT_USE_PIPEWIRE=OFF -DTG_OWT_BUILD_AUDIO_BACKENDS=OFF
+}
+if [ ! -f "$DEPS_PREFIX/lib/libtg_owt.a" ]; then
+    soft tg_owt build_tg_owt
+fi
+
 # ── tlottie stand-in (see tlottie-stub/tlottie.h) ───────────────────────────
 if [ ! -f "$DEPS_PREFIX/lib/libtlottie.a" ]; then
     echo "== tlottie (stand-in)"

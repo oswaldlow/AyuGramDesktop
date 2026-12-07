@@ -11,3 +11,84 @@ index 35f68dd..bc65deb 100644
      include(${cmake_helpers_loc}/external/glib/generate_dbus.cmake)
      generate_dbus(lib_base org.freedesktop. XdgDBus ${src_loc}/base/platform/linux/org.freedesktop.DBus.xml)
      generate_dbus(lib_base org.a11y. AtSpi ${src_loc}/base/platform/linux/org.a11y.Status.xml)
+diff --git a/base/single_instance.cpp b/base/single_instance.cpp
+index b8af943..8405383 100644
+--- a/base/single_instance.cpp
++++ b/base/single_instance.cpp
+@@ -4,6 +4,8 @@
+ // For license and copyright information please follow this link:
+ // https://github.com/desktop-app/legal/blob/master/LEGAL
+ //
++#ifndef DESKTOP_APP_HORIZON // see single_instance.h
++
+ #include "base/single_instance.h"
+ 
+ #include "base/crc32hash.h"
+@@ -209,3 +211,5 @@ void SingleInstance::reply(uint32 commandId, QWidget *activate) {
+ }
+ 
+ } // namespace base
++
++#endif // !DESKTOP_APP_HORIZON
+diff --git a/base/single_instance.h b/base/single_instance.h
+index 78ce214..7694f1b 100644
+--- a/base/single_instance.h
++++ b/base/single_instance.h
+@@ -6,6 +6,51 @@
+ //
+ #pragma once
+ 
++#ifdef DESKTOP_APP_HORIZON
++
++#include "base/basic_types.h"
++
++#include <rpl/never.h>
++#include <rpl/producer.h>
++
++class QWidget;
++
++namespace base {
++
++// Nintendo Switch: one app runs at a time, so this one is always primary.
++class SingleInstance final {
++public:
++	struct Message {
++		uint32 id = 0;
++		QByteArray data;
++	};
++
++	void start(
++			const QString &uniqueApplicationName,
++			const QString &path,
++			Fn<void()> primary,
++			Fn<void()> secondary,
++			Fn<void()> fail) {
++		primary();
++	}
++
++	void send(const QByteArray &command, Fn<void()> done) {
++		if (done) {
++			done();
++		}
++	}
++	[[nodiscard]] rpl::producer<Message> commands() const {
++		return rpl::never<Message>();
++	}
++	void reply(uint32 commandId, QWidget *activate = nullptr) {
++	}
++
++};
++
++} // namespace base
++
++#else // DESKTOP_APP_HORIZON
++
+ #include "base/file_lock.h"
+ 
+ #include <QtNetwork/QLocalServer>
+@@ -56,3 +101,5 @@ private:
+ };
+ 
+ } // namespace base
++
++#endif // DESKTOP_APP_HORIZON

@@ -35,12 +35,30 @@ index 7a4e811..2d08d5b 100644
  if (DESKTOP_APP_USE_PACKAGED OR LINUX)
      find_package(Boost COMPONENTS regex REQUIRED)
      target_link_libraries(external_boost_regex INTERFACE Boost::regex)
+diff --git a/external/kcoreaddons/CMakeLists.txt b/external/kcoreaddons/CMakeLists.txt
+index ca50ae2..646caf6 100644
+--- a/external/kcoreaddons/CMakeLists.txt
++++ b/external/kcoreaddons/CMakeLists.txt
+@@ -35,6 +35,13 @@ PRIVATE
+     util/kuser_unix.cpp
+ )
+ 
++if (HORIZON)
++    remove_target_sources(external_kcoreaddons_bundled ${kcoreaddons_src}
++        util/ksandbox.cpp
++        util/ksandbox.h
++    )
++endif()
++
+ if (NOT LINUX)
+     remove_target_sources(external_kcoreaddons_bundled ${kcoreaddons_src}
+         util/kshell.cpp
 diff --git a/horizon.cmake b/horizon.cmake
 new file mode 100644
-index 0000000..ffc3dd8
+index 0000000..ca8e2b0
 --- /dev/null
 +++ b/horizon.cmake
-@@ -0,0 +1,71 @@
+@@ -0,0 +1,81 @@
 +# Nintendo Switch (Horizon OS) homebrew build of AyuGram Desktop.
 +#
 +# The Switch is built as a "Linux" target (LINUX=1, so the POSIX code paths
@@ -97,7 +115,8 @@ index 0000000..ffc3dd8
 +# the projects that name them configure; their users are stubbed in the
 +# overrides.
 +#   glib, pango: Linux desktop integration
-+#   webrtc, rnnoise, openh264: voice and video calls (not in the first version)
++#   webrtc: until tg_owt builds for the Switch (switch/deps), see below
++#   rnnoise, openh264: used through WebRTC only
 +#   cld3: language detection (needs protobuf)
 +set(horizon_skip_libs dispatch)
 +set(horizon_stub_libs
@@ -111,7 +130,16 @@ index 0000000..ffc3dd8
 +    webrtc
 +)
 +
-+add_compile_definitions(DESKTOP_APP_HORIZON)
++find_package(tg_owt QUIET CONFIG)
++if (tg_owt_FOUND)
++    list(REMOVE_ITEM horizon_stub_libs webrtc)
++else()
++    message(STATUS "Horizon: tg_owt not built yet, calls will not link")
++endif()
++
++add_compile_definitions(DESKTOP_APP_HORIZON _GNU_SOURCE)
++# POSIX headers Horizon lacks (sys/uio.h, sys/mman.h, dlfcn.h, endian.h...).
++include_directories(BEFORE SYSTEM ${horizon_repo_loc}/switch/deps/include)
 diff --git a/init_target.cmake b/init_target.cmake
 index 1b56182..aea4d98 100644
 --- a/init_target.cmake
