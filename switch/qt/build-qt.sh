@@ -43,7 +43,8 @@ cmake -S "$WORK/qtbase" -B "$WORK/build" -G Ninja \
     -DQT_QPA_PLATFORMS=horizon -DQT_QPA_DEFAULT_PLATFORM=horizon \
     -DINPUT_freetype=qt -DINPUT_harfbuzz=qt -DINPUT_libpng=qt -DINPUT_libjpeg=qt \
     -DINPUT_pcre=qt -DINPUT_doubleconversion=qt \
-    -DFEATURE_memrchr=OFF -DFEATURE_largefile=OFF \n    -DFEATURE_system_zlib=OFF -DFEATURE_system_libb2=OFF \
+    -DFEATURE_memrchr=OFF -DFEATURE_largefile=OFF \
+    -DFEATURE_system_zlib=OFF -DFEATURE_system_libb2=OFF \
     -DFEATURE_zstd=OFF -DFEATURE_brotli=OFF \
     -DFEATURE_opengl=OFF -DFEATURE_egl=OFF -DFEATURE_vulkan=OFF \
     -DFEATURE_xcb=OFF -DFEATURE_xlib=OFF -DFEATURE_xkbcommon=OFF \
