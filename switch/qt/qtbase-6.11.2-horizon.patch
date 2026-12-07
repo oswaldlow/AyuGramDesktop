@@ -82,6 +82,93 @@ index 00000000..eea81fa2
 +#define QT_VSNPRINTF            ::vsnprintf
 +
 +#endif // QPLATFORMDEFS_H
+diff --git a/mkspecs/devices/horizon-switch-g++/sys/file.h b/mkspecs/devices/horizon-switch-g++/sys/file.h
+new file mode 100644
+index 00000000..559c8d79
+--- /dev/null
++++ b/mkspecs/devices/horizon-switch-g++/sys/file.h
+@@ -0,0 +1,18 @@
++// flock() for Horizon: one process owns the SD card, so locks always succeed.
++#pragma once
++#if defined(__has_include_next) && __has_include_next(<sys/file.h>)
++#  include_next <sys/file.h>
++#endif
++#ifndef LOCK_SH
++#define LOCK_SH 1
++#define LOCK_EX 2
++#define LOCK_NB 4
++#define LOCK_UN 8
++#ifdef __cplusplus
++extern "C" {
++#endif
++static inline int flock(int, int) { return 0; }
++#ifdef __cplusplus
++}
++#endif
++#endif
+diff --git a/mkspecs/devices/horizon-switch-g++/sys/mman.h b/mkspecs/devices/horizon-switch-g++/sys/mman.h
+new file mode 100644
+index 00000000..6c285fdf
+--- /dev/null
++++ b/mkspecs/devices/horizon-switch-g++/sys/mman.h
+@@ -0,0 +1,44 @@
++// Horizon has no mmap of files. Qt and its third-party code only use it as a
++// fast path and fall back to read() when it fails, so it always fails here.
++#pragma once
++#if defined(__has_include_next) && __has_include_next(<sys/mman.h>)
++#  include_next <sys/mman.h>
++#else
++#include <errno.h>
++#include <stddef.h>
++#include <sys/types.h>
++
++#define PROT_NONE   0x0
++#define PROT_READ   0x1
++#define PROT_WRITE  0x2
++#define PROT_EXEC   0x4
++#define MAP_SHARED  0x01
++#define MAP_PRIVATE 0x02
++#define MAP_FIXED   0x10
++#define MAP_ANONYMOUS 0x20
++#define MAP_ANON    MAP_ANONYMOUS
++#define MAP_FAILED  ((void *)-1)
++#define MS_ASYNC    1
++#define MS_INVALIDATE 2
++#define MS_SYNC     4
++#define MADV_NORMAL 0
++#define MADV_RANDOM 1
++#define MADV_SEQUENTIAL 2
++#define MADV_WILLNEED 3
++#define MADV_DONTNEED 4
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++static inline void *mmap(void *, size_t, int, int, int, off_t) { errno = ENOSYS; return MAP_FAILED; }
++static inline int munmap(void *, size_t) { errno = ENOSYS; return -1; }
++static inline int mprotect(void *, size_t, int) { errno = ENOSYS; return -1; }
++static inline int msync(void *, size_t, int) { errno = ENOSYS; return -1; }
++static inline int madvise(void *, size_t, int) { return 0; }
++static inline int posix_madvise(void *, size_t, int) { return 0; }
++static inline int mlock(const void *, size_t) { return 0; }
++static inline int munlock(const void *, size_t) { return 0; }
++#ifdef __cplusplus
++}
++#endif
++#endif
+diff --git a/src/3rdparty/pcre2/CMakeLists.txt b/src/3rdparty/pcre2/CMakeLists.txt
+index 779e00ad..65ff7bd3 100644
+--- a/src/3rdparty/pcre2/CMakeLists.txt
++++ b/src/3rdparty/pcre2/CMakeLists.txt
+@@ -57,7 +57,7 @@ qt_set_symbol_visibility_hidden(BundledPcre2)
+ ## Scopes:
+ #####################################################################
+ 
+-qt_internal_extend_target(BundledPcre2 CONDITION QNX OR UIKIT
++qt_internal_extend_target(BundledPcre2 CONDITION QNX OR UIKIT OR HORIZON
+     DEFINES
+         PCRE2_DISABLE_JIT
+ )
 diff --git a/src/corelib/global/qsystemdetection.h b/src/corelib/global/qsystemdetection.h
 index bb669bac..32d87f28 100644
 --- a/src/corelib/global/qsystemdetection.h
