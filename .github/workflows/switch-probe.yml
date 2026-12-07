@@ -1,7 +1,9 @@
 name: Switch toolchain probe
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [switch]
+    paths: ['.github/workflows/switch-probe.yml']
 
 jobs:
   probe:
