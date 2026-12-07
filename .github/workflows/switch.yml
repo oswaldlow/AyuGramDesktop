@@ -132,7 +132,8 @@ jobs:
             libvulkan-dev libdbus-1-dev libboost-dev libfmt-dev \
             gobject-introspection libgirepository1.0-dev >/dev/null
           python3 -m pip install --quiet --break-system-packages aqtinstall || python3 -m pip install --quiet aqtinstall
-          python3 -m aqt install-qt linux desktop 6.11.2 linux_gcc_64 -O /opt/qt-host > /dev/null
+          # qtshadertools: qsb compiles the app's QRhi shaders.
+          python3 -m aqt install-qt linux desktop 6.11.2 linux_gcc_64 -m qtshadertools -O /opt/qt-host > /dev/null
           echo "QT_HOST=/opt/qt-host/6.11.2/gcc_64" >> "$GITHUB_ENV"
 
       - name: Restore Switch deps
@@ -175,6 +176,7 @@ jobs:
             -DCMAKE_FIND_ROOT_PATH="/opt/qt-switch;/opt/switch-deps;/opt/devkitpro/portlibs/switch" \
             -DQT_HOST_PATH="$QT_HOST" \
             -DDESKTOP_APP_HOST_CODEGEN_DIR=/opt/host-codegen \
+            -DQSB_EXECUTABLE="$(ls $QT_HOST/bin/qsb $QT_HOST/libexec/qsb 2>/dev/null | head -1)" \
             -DTDESKTOP_API_TEST=ON 2>&1 | tee configure-nx.log | tail -80
           test "${PIPESTATUS[0]}" -eq 0
         shell: bash
