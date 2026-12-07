@@ -21,8 +21,6 @@ jobs:
         run: |
           apt-get update -qq
           apt-get install -y -qq cmake ninja-build python3 python3-pip git curl patch perl >/dev/null
-          # TDLib generates sources with host tools before its Switch build.
-          apt-get install -y -qq g++ gperf libssl-dev zlib1g-dev >/dev/null
           # The desktop Qt tools (moc, rcc, uic) link against these.
           apt-get install -y -qq libglib2.0-0t64 >/dev/null 2>&1 || apt-get install -y -qq libglib2.0-0 >/dev/null
           apt-get install -y -qq libdbus-1-3 libgl1 libegl1 libfontconfig1 libxkbcommon0 >/dev/null || true
@@ -40,7 +38,13 @@ jobs:
 
       - name: Build Switch deps
         if: steps.depscache.outputs.cache-hit != 'true'
-        run: bash switch/deps/build-deps.sh
+        run: |
+          # TDLib generates sources with tools built for this machine first.
+          # These host headers go again before Qt: its cross build must only
+          # see the Switch OpenSSL.
+          apt-get install -y -qq g++ gperf libssl-dev zlib1g-dev >/dev/null
+          bash switch/deps/build-deps.sh
+          apt-get remove -y -qq libssl-dev zlib1g-dev >/dev/null
         env:
           WORK: /tmp/deps-build
 
