@@ -36,10 +36,14 @@ jobs:
         with:
           path: /opt/switch-deps
           key: switch-deps-${{ hashFiles('switch/deps/**') }}
+          # An older set is reused: build-deps.sh only builds what is missing.
+          restore-keys: switch-deps-
 
-      - name: Build Switch deps (OpenSSL)
+      - name: Build Switch deps
         if: steps.depscache.outputs.cache-hit != 'true'
         run: bash switch/deps/build-deps.sh
+        env:
+          WORK: /tmp/deps-build
 
       - name: Save Switch deps
         if: steps.depscache.outputs.cache-hit != 'true'
@@ -53,7 +57,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: /opt/qt-switch
-          key: qt-switch-${{ hashFiles('switch/qt/**', 'switch/deps/**') }}
+          key: qt-switch-${{ hashFiles('switch/qt/**', 'switch/deps/openssl-*') }}
 
       - name: Build Qt for Switch
         if: steps.qtcache.outputs.cache-hit != 'true'
@@ -66,7 +70,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: /opt/qt-switch
-          key: qt-switch-${{ hashFiles('switch/qt/**', 'switch/deps/**') }}
+          key: qt-switch-${{ hashFiles('switch/qt/**', 'switch/deps/openssl-*') }}
 
       - name: Keep the Qt build log
         if: failure()
