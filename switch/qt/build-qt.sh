@@ -31,6 +31,9 @@ if [ ! -d "$WORK/qtbase" ]; then
     git clone -q --depth 1 -b "v$QT_VERSION" https://github.com/qt/qtbase.git "$WORK/qtbase"
     git -C "$WORK/qtbase" apply "$HERE/qtbase-$QT_VERSION-horizon.patch"
 fi
+# The horizon platform plugin (display, touch, controller, keyboard).
+rm -rf "$WORK/qtbase/src/plugins/platforms/horizon"
+cp -r "$HERE/horizon" "$WORK/qtbase/src/plugins/platforms/horizon"
 
 echo "== configure"
 cmake -S "$WORK/qtbase" -B "$WORK/build" -G Ninja \

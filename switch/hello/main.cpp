@@ -32,6 +32,7 @@ int run(int argc, char *argv[]);
 
 int main(int argc, char *argv[])
 {
+    romfsInit(); // the keyboard's dictionaries
     g_log = std::fopen("sdmc:/switch/qt-nx-test.log", "a");
     qInstallMessageHandler(logMessage);
     qInfo("==== starting");
@@ -68,7 +69,7 @@ int run(int argc, char *argv[])
 
     auto *row = new QHBoxLayout;
     auto *edit = new QLineEdit;
-    edit->setPlaceholderText(QStringLiteral("Text field (keyboard comes in stage 2)"));
+    edit->setPlaceholderText(QStringLiteral("Tap to type: EN / 中文 / 日本語"));
     row->addWidget(edit, 1);
     int taps = 0;
     auto *button = new QPushButton(QStringLiteral("Tap me"));
@@ -91,6 +92,13 @@ int run(int argc, char *argv[])
     QObject::connect(quit, &QPushButton::clicked, &app, &QApplication::quit);
     row->addWidget(quit);
     layout->addLayout(row);
+
+    auto *notes = new QTextEdit;
+    notes->setPlaceholderText(QStringLiteral(
+        "A multi-line field. Keyboard: tap keys; language key switches EN / 中 / あ; "
+        "tap a candidate or press space to pick it."));
+    notes->setMaximumHeight(110);
+    layout->addWidget(notes);
 
     auto *list = new QListWidget;
     for (int i = 1; i <= 200; ++i) {

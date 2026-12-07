@@ -21,6 +21,12 @@ nx_generate_nacp(qt_nx_test.nacp
     NAME "Qt NX Test"
     AUTHOR "AyuGram Desktop NX"
     VERSION ${PROJECT_VERSION})
+# The keyboard's dictionaries go in romfs:/ime.
+file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/../ime-data/dict_pinyin.dat
+          ${CMAKE_CURRENT_SOURCE_DIR}/../ime-data/SKK-JISYO.L.utf8
+     DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/romfs/ime)
+
 nx_create_nro(qt_nx_test
     NACP qt_nx_test.nacp
+    ROMFS ${CMAKE_CURRENT_BINARY_DIR}/romfs
     ICON ${CMAKE_CURRENT_SOURCE_DIR}/icon.jpg)
