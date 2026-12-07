@@ -1,0 +1,26 @@
+diff --git a/tdutils/td/utils/port/config.h b/tdutils/td/utils/port/config.h
+--- a/tdutils/td/utils/port/config.h
++++ b/tdutils/td/utils/port/config.h
+@@ -26,6 +26,9 @@
+   #define TD_POLL_SELECT 1
+   #define TD_EVENTFD_BSD 1
+ #elif TD_EMSCRIPTEN
++  #define TD_POLL_POLL 1
++  #define TD_EVENTFD_UNSUPPORTED 1
++#elif TD_HORIZON
+   #define TD_POLL_POLL 1
+   #define TD_EVENTFD_UNSUPPORTED 1
+ #elif TD_DARWIN
+diff --git a/tdutils/td/utils/port/platform.h b/tdutils/td/utils/port/platform.h
+--- a/tdutils/td/utils/port/platform.h
++++ b/tdutils/td/utils/port/platform.h
+@@ -55,6 +55,9 @@
+   #define TD_CYGWIN 1
+ #elif defined(__EMSCRIPTEN__)
+   #define TD_EMSCRIPTEN 1
++#elif defined(__SWITCH__)
++  // Nintendo Switch homebrew (devkitA64, newlib + libnx)
++  #define TD_HORIZON 1
+ #elif defined(__sun)
+   #define TD_SOLARIS 1
+   // TD_ILLUMOS can be already defined by CMake

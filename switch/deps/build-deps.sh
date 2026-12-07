@@ -48,8 +48,8 @@ cmake_switch() {
         -DBUILD_SHARED_LIBS=OFF \
         "$@" > "$build.configure.log" 2>&1 \
         || { tail -60 "$build.configure.log"; exit 1; }
-    cmake --build "$build" --parallel "$JOBS" > "$build.build.log" 2>&1 \
-        || { grep -E "error|undefined" "$build.build.log" | sort -u | head -80 || true; tail -40 "$build.build.log"; exit 1; }
+    cmake --build "$build" --parallel "$JOBS" -- -k 0 > "$build.build.log" 2>&1 \
+        || { grep -E "error|undefined" "$build.build.log" | sort -u | head -150 || true; tail -40 "$build.build.log"; exit 1; }
     cmake --install "$build" > /dev/null
 }
 
