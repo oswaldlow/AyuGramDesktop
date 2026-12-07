@@ -38,6 +38,17 @@ jobs:
         if: steps.qtcache.outputs.cache-hit != 'true'
         run: bash switch/qt/build-qt.sh
 
+      - name: Keep the Qt build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qt-build-log
+          path: |
+            /tmp/qt-build/build.log
+            /tmp/qt-build/configure.log
+            /tmp/qt-build/build/config.summary
+          if-no-files-found: ignore
+
       - name: Build Qt NX Test
         run: |
           set -e

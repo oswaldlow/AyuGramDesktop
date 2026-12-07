@@ -67,9 +67,11 @@ cmake -S "$WORK/qtbase" -B "$WORK/build" -G Ninja \
 echo "== build"
 if ! cmake --build "$WORK/build" --parallel "$JOBS" -- -k 0 > "$WORK/build.log" 2>&1; then
     echo "Qt build failed. Errors:"
-    grep -E "error:|Error [0-9]|undefined reference" "$WORK/build.log" | sort -u | head -150
+    grep -E "error:|Error [0-9]|undefined reference|multiple definition|ninja: " "$WORK/build.log" | sort -u | head -150
     echo "---- first failing commands"
     grep -B2 -A25 -m8 "^FAILED:" "$WORK/build.log" | head -400
+    echo "---- end of build log"
+    tail -60 "$WORK/build.log"
     exit 1
 fi
 cmake --install "$WORK/build" > /dev/null
