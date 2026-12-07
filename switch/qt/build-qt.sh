@@ -60,7 +60,7 @@ cmake -S "$WORK/qtbase" -B "$WORK/build" -G Ninja \
     -DFEATURE_openssl_linked=ON -DOPENSSL_ROOT_DIR="$DEPS_PREFIX" -DOPENSSL_USE_STATIC_LIBS=ON \
     -DFEATURE_dtls=OFF -DFEATURE_sctp=OFF -DFEATURE_libproxy=OFF -DFEATURE_gssapi=OFF \
     -DFEATURE_localserver=OFF -DFEATURE_dnslookup=OFF -DFEATURE_getifaddrs=OFF \
-    -DFEATURE_ipv6ifname=OFF -DFEATURE_networklistmanager=OFF \
+    -DFEATURE_ipv6ifname=OFF -DFEATURE_networklistmanager=OFF -DFEATURE_networkinterface=OFF \
     -DFEATURE_process=OFF -DFEATURE_sharedmemory=OFF -DFEATURE_systemsemaphore=OFF \
     -DFEATURE_filesystemwatcher=OFF -DFEATURE_library=OFF -DFEATURE_dlopen=OFF \
     -DFEATURE_relocatable=OFF -DFEATURE_inotify=OFF -DFEATURE_forkfd_pidfd=OFF \

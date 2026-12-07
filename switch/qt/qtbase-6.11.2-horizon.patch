@@ -49,10 +49,10 @@ index 00000000..36a67b82
 +load(qt_config)
 diff --git a/mkspecs/devices/horizon-switch-g++/qplatformdefs.h b/mkspecs/devices/horizon-switch-g++/qplatformdefs.h
 new file mode 100644
-index 00000000..eea81fa2
+index 00000000..2378743b
 --- /dev/null
 +++ b/mkspecs/devices/horizon-switch-g++/qplatformdefs.h
-@@ -0,0 +1,29 @@
+@@ -0,0 +1,38 @@
 +// Copyright (C) 2026 The Qt Company Ltd.
 +// SPDX-License-Identifier: LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
 +
@@ -72,6 +72,15 @@ index 00000000..eea81fa2
 +#include <sys/socket.h>
 +#include <sys/stat.h>
 +#include <netinet/in.h>
++#include <arpa/inet.h>
++
++// Byte order helpers, should libnx's headers not declare them.
++#ifndef htonl
++#  define htonl(x) __builtin_bswap32((uint32_t)(x))
++#  define ntohl(x) __builtin_bswap32((uint32_t)(x))
++#  define htons(x) __builtin_bswap16((uint16_t)(x))
++#  define ntohs(x) __builtin_bswap16((uint16_t)(x))
++#endif
 +
 +#include "../../common/posix/qplatformdefs.h"
 +
@@ -82,6 +91,22 @@ index 00000000..eea81fa2
 +#define QT_VSNPRINTF            ::vsnprintf
 +
 +#endif // QPLATFORMDEFS_H
+diff --git a/mkspecs/devices/horizon-switch-g++/resolv.h b/mkspecs/devices/horizon-switch-g++/resolv.h
+new file mode 100644
+index 00000000..9f0857af
+--- /dev/null
++++ b/mkspecs/devices/horizon-switch-g++/resolv.h
+@@ -0,0 +1,10 @@
++// Horizon has no resolver library: Qt's network code includes <resolv.h> but
++// only uses it behind QT_CONFIG(libresolv), which is off here.
++#ifndef QT_HORIZON_RESOLV_H
++#define QT_HORIZON_RESOLV_H
++#if defined(__has_include_next)
++#  if __has_include_next(<resolv.h>)
++#    include_next <resolv.h>
++#  endif
++#endif
++#endif
 diff --git a/mkspecs/devices/horizon-switch-g++/sys/file.h b/mkspecs/devices/horizon-switch-g++/sys/file.h
 new file mode 100644
 index 00000000..559c8d79
