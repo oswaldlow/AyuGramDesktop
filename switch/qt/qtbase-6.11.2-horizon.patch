@@ -391,10 +391,10 @@ index 54a9e7b8..9c642d2a 100644
      char name[len_name] = {};
 diff --git a/src/corelib/kernel/qfunctions_horizon.c b/src/corelib/kernel/qfunctions_horizon.c
 new file mode 100644
-index 00000000..2beee7c3
+index 00000000..b011a72c
 --- /dev/null
 +++ b/src/corelib/kernel/qfunctions_horizon.c
-@@ -0,0 +1,62 @@
+@@ -0,0 +1,101 @@
 +// Copyright (C) 2026 AyuGram Desktop NX contributors
 +// SPDX-License-Identifier: LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
 +
@@ -457,6 +457,75 @@ index 00000000..2beee7c3
 +        return -1;
 +    }
 +}
++
++// ── Joining threads ─────────────────────────────────────────────────────────
++//
++// libnx cannot detach a thread (its __syscall_thread_detach is "Unsupported"):
++// a detached thread's stack, which libnx maps out of the heap, is never given
++// back, and the next program hbloader runs in this process finds a hole in
++// its heap. So Qt's threads are joinable on Horizon, and QThread::wait()
++// joins them with this, the timed join Qt wants.
++
++#include <pthread.h>
++#include <stdint.h>
++#include <time.h>
++#include <switch.h>
++
++// Mirrors libnx's runtime/newlib.c: a pthread_t points at this.
++struct qt_horizon_pthread
++{
++    Thread thr;
++    void *rc;
++};
++
++int qt_horizon_pthread_timedjoin(pthread_t thread, void **ret, const struct timespec *abstime,
++                                 clockid_t clock)
++{
++    if (abstime) {
++        struct timespec now;
++        clock_gettime(clock, &now);
++        int64_t ns = (int64_t)(abstime->tv_sec - now.tv_sec) * 1000000000LL
++                   + (abstime->tv_nsec - now.tv_nsec);
++        if (ns < 0)
++            ns = 0;
++        struct qt_horizon_pthread *t = (struct qt_horizon_pthread *)(uintptr_t)thread;
++        if (R_FAILED(waitSingleHandle(t->thr.handle, (u64)ns)))
++            return ETIMEDOUT;
++    }
++    // The thread has exited (or there is no deadline): this closes it and
++    // frees its stack.
++    return pthread_join(thread, ret);
++}
+diff --git a/src/corelib/thread/qthread_unix.cpp b/src/corelib/thread/qthread_unix.cpp
+index bc45cf5a..5a326964 100644
+--- a/src/corelib/thread/qthread_unix.cpp
++++ b/src/corelib/thread/qthread_unix.cpp
+@@ -91,12 +91,24 @@ enum { ThreadPriorityResetFlag = 0x80000000 };
+ // waiting threads to conclude the launched thread has exited before it has.
+ //
+ // To support this scenario, we start the thread in detached state.
++#if defined(Q_OS_HORIZON)
++// Threads cannot be detached on Horizon (see qfunctions_horizon.c), so they are
++// always joined.
++static constexpr bool UsingPThreadTimedJoin = true;
++#else
+ static constexpr bool UsingPThreadTimedJoin = QT_CONFIG(pthread_clockjoin)
+         || (QT_CONFIG(pthread_timedjoin) && QWaitConditionClockId == CLOCK_REALTIME);
++#endif
+ #if !QT_CONFIG(pthread_clockjoin)
+ int pthread_clockjoin_np(...) { return ENOSYS; }    // pretend
+ #endif
+-#if !QT_CONFIG(pthread_timedjoin)
++#if defined(Q_OS_HORIZON)
++extern "C" int qt_horizon_pthread_timedjoin(pthread_t, void **, const struct timespec *, clockid_t);
++static int pthread_timedjoin_np(pthread_t thread, void **ret, const struct timespec *abstime)
++{
++    return qt_horizon_pthread_timedjoin(thread, ret, abstime, QWaitConditionClockId);
++}
++#elif !QT_CONFIG(pthread_timedjoin)
+ int pthread_timedjoin_np(...) { return ENOSYS; }    // pretend
+ #endif
+ 
 diff --git a/src/gui/CMakeLists.txt b/src/gui/CMakeLists.txt
 index b04556eb..32b90314 100644
 --- a/src/gui/CMakeLists.txt
