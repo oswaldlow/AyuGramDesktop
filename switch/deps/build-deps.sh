@@ -141,9 +141,13 @@ build_tg_owt() {
     if [ -f "$HERE/tg_owt-horizon.patch" ]; then
         git -C "$WORK/tg_owt" apply "$HERE/tg_owt-horizon.patch"
     fi
-    PKG_CONFIG_PATH="$DEPS_PREFIX/lib/pkgconfig" \
-    PKG_CONFIG_LIBDIR="$DEPS_PREFIX/lib/pkgconfig:/opt/devkitpro/portlibs/switch/lib/pkgconfig" \
+    # devkitPro's aarch64-none-elf-pkg-config resets the search path to
+    # portlibs only; the plain one with an explicit LIBDIR sees both.
+    export PKG_CONFIG_PATH=""
+    export PKG_CONFIG_SYSROOT_DIR=""
+    export PKG_CONFIG_LIBDIR="$DEPS_PREFIX/lib/pkgconfig:/opt/devkitpro/portlibs/switch/lib/pkgconfig"
     cmake_switch "$WORK/tg_owt" "$WORK/tg_owt-build" \
+        -DPKG_CONFIG_EXECUTABLE="$(command -v pkg-config)" \
         -DTG_OWT_USE_X11=OFF -DTG_OWT_USE_PIPEWIRE=OFF -DTG_OWT_BUILD_AUDIO_BACKENDS=OFF
 }
 if [ ! -f "$DEPS_PREFIX/lib/libtg_owt.a" ]; then
@@ -151,13 +155,14 @@ if [ ! -f "$DEPS_PREFIX/lib/libtg_owt.a" ]; then
 fi
 
 # ── tlottie stand-in (see tlottie-stub/tlottie.h) ───────────────────────────
-if [ ! -f "$DEPS_PREFIX/lib/libtlottie.a" ]; then
-    echo "== tlottie (stand-in)"
-    mkdir -p "$WORK/tlottie" "$DEPS_PREFIX/include/tlottie"
-    aarch64-none-elf-gcc $ARCH -O2 -c "$HERE/tlottie-stub/tlottie.c" -o "$WORK/tlottie/tlottie.o"
-    aarch64-none-elf-ar rcs "$DEPS_PREFIX/lib/libtlottie.a" "$WORK/tlottie/tlottie.o"
-    cp "$HERE/tlottie-stub/tlottie.h" "$DEPS_PREFIX/include/tlottie/tlottie.h"
-fi
+# Cheap, so always rebuilt: a cached copy made from an older header would
+# otherwise stay.
+echo "== tlottie (stand-in)"
+mkdir -p "$WORK/tlottie" "$DEPS_PREFIX/include/tlottie"
+rm -f "$DEPS_PREFIX/lib/libtlottie.a"
+aarch64-none-elf-gcc $ARCH -O2 -c "$HERE/tlottie-stub/tlottie.c" -o "$WORK/tlottie/tlottie.o"
+aarch64-none-elf-ar rcs "$DEPS_PREFIX/lib/libtlottie.a" "$WORK/tlottie/tlottie.o"
+cp "$HERE/tlottie-stub/tlottie.h" "$DEPS_PREFIX/include/tlottie/tlottie.h"
 
 echo "== deps in $DEPS_PREFIX"
 ls -R "$DEPS_PREFIX/lib"

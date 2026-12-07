@@ -42,7 +42,7 @@ jobs:
           # TDLib generates sources with tools built for this machine first.
           # These host headers go again before Qt: its cross build must only
           # see the Switch OpenSSL.
-          apt-get install -y -qq g++ gperf libssl-dev zlib1g-dev >/dev/null
+          apt-get install -y -qq g++ gperf pkg-config libssl-dev zlib1g-dev >/dev/null
           bash switch/deps/build-deps.sh
           apt-get remove -y -qq libssl-dev zlib1g-dev >/dev/null
         env:

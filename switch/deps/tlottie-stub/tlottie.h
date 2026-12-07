@@ -30,6 +30,15 @@ enum TlottieChannelOrder {
     TLOTTIE_CHANNEL_BGRA = 1,
 };
 
+enum TlottieFitzModifier {
+    TLOTTIE_FITZ_NONE = 0,
+    TLOTTIE_FITZ_TYPE_12 = 1,
+    TLOTTIE_FITZ_TYPE_3 = 2,
+    TLOTTIE_FITZ_TYPE_4 = 3,
+    TLOTTIE_FITZ_TYPE_5 = 4,
+    TLOTTIE_FITZ_TYPE_6 = 5,
+};
+
 enum TlottieStatus {
     TLOTTIE_OK = 0,
     TLOTTIE_ERROR_INVALID_ARGUMENT = -1,
