@@ -13,6 +13,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 QT_VERSION=${QT_VERSION:-6.11.2}
 QT_HOST=${QT_HOST:-/opt/qt-host/$QT_VERSION/gcc_64}
 QT_PREFIX=${QT_PREFIX:-/opt/qt-switch}
+DEPS_PREFIX=${DEPS_PREFIX:-/opt/switch-deps}   # OpenSSL (switch/deps)
 WORK=${WORK:-/tmp/qt-build}
 JOBS=${JOBS:-$(nproc)}
 
@@ -46,12 +47,17 @@ cmake -S "$WORK/qtbase" -B "$WORK/build" -G Ninja \
     -DFEATURE_memrchr=OFF -DFEATURE_largefile=OFF \
     -DFEATURE_system_zlib=OFF -DFEATURE_system_libb2=OFF \
     -DFEATURE_zstd=OFF -DFEATURE_brotli=OFF \
-    -DFEATURE_opengl=OFF -DFEATURE_egl=OFF -DFEATURE_vulkan=OFF \
+    -DINPUT_opengl=es2 -DHAVE_GLESv2=ON -DFEATURE_egl=OFF -DFEATURE_vulkan=OFF \
+    -DGLESv2_LIBRARY=/opt/devkitpro/portlibs/switch/lib/libGLESv2.a \
+    -DGLESv2_INCLUDE_DIR=/opt/devkitpro/portlibs/switch/include \
     -DFEATURE_xcb=OFF -DFEATURE_xlib=OFF -DFEATURE_xkbcommon=OFF \
     -DFEATURE_fontconfig=OFF -DFEATURE_glib=OFF -DFEATURE_icu=OFF \
     -DFEATURE_dbus=OFF -DFEATURE_sql=OFF -DFEATURE_testlib=OFF \
     -DFEATURE_printsupport=OFF -DFEATURE_cups=OFF \
-    -DFEATURE_network=OFF -DFEATURE_openssl=OFF \
+    -DFEATURE_openssl_linked=ON -DOPENSSL_ROOT_DIR="$DEPS_PREFIX" -DOPENSSL_USE_STATIC_LIBS=ON \
+    -DFEATURE_dtls=OFF -DFEATURE_sctp=OFF -DFEATURE_libproxy=OFF -DFEATURE_gssapi=OFF \
+    -DFEATURE_localserver=OFF -DFEATURE_dnslookup=OFF -DFEATURE_getifaddrs=OFF \
+    -DFEATURE_ipv6ifname=OFF -DFEATURE_networklistmanager=OFF \
     -DFEATURE_process=OFF -DFEATURE_sharedmemory=OFF -DFEATURE_systemsemaphore=OFF \
     -DFEATURE_filesystemwatcher=OFF -DFEATURE_library=OFF -DFEATURE_dlopen=OFF \
     -DFEATURE_relocatable=OFF -DFEATURE_inotify=OFF -DFEATURE_forkfd_pidfd=OFF \
@@ -75,4 +81,17 @@ if ! cmake --build "$WORK/build" --parallel "$JOBS" -- -k 0 > "$WORK/build.log" 
     exit 1
 fi
 cmake --install "$WORK/build" > /dev/null
-echo "== installed to $QT_PREFIX"
+echo "== installed qtbase to $QT_PREFIX"
+
+echo "== qtsvg $QT_VERSION"
+if [ ! -d "$WORK/qtsvg" ]; then
+    git clone -q --depth 1 -b "v$QT_VERSION" https://github.com/qt/qtsvg.git "$WORK/qtsvg"
+fi
+"$QT_PREFIX/bin/qt-cmake" -S "$WORK/qtsvg" -B "$WORK/build-svg" -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release -DQT_HOST_PATH="$QT_HOST" \
+    -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF > "$WORK/svg-configure.log" 2>&1 \
+    || { tail -60 "$WORK/svg-configure.log"; exit 1; }
+cmake --build "$WORK/build-svg" --parallel "$JOBS" > "$WORK/svg-build.log" 2>&1 \
+    || { grep -E "error:|undefined" "$WORK/svg-build.log" | head -60 || true; tail -40 "$WORK/svg-build.log"; exit 1; }
+cmake --install "$WORK/build-svg" > /dev/null
+echo "== installed qtsvg"
