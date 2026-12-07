@@ -148,6 +148,10 @@ target_sources(lib_fido2 PRIVATE
 include(CheckSymbolExists)
 include(CheckIncludeFiles)
 set(CMAKE_REQUIRED_DEFINITIONS -D_GNU_SOURCE)
+if (HORIZON)
+    # switch/deps/include/endian.h, which the check below does not search.
+    set(HAVE_ENDIAN_H 1)
+endif()
 check_include_files(endian.h HAVE_ENDIAN_H)
 check_include_files(err.h HAVE_ERR_H)
 check_include_files(signal.h HAVE_SIGNAL_H)

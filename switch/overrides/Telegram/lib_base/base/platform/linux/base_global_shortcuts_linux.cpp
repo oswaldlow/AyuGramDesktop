@@ -3,6 +3,8 @@
 //
 #include "base/platform/linux/base_global_shortcuts_linux.h"
 
+#include "base/global_shortcuts_generic.h"
+
 #include <QtGui/QKeyEvent>
 
 namespace base::Platform::GlobalShortcuts {

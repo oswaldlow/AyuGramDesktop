@@ -120,7 +120,7 @@ build_openh264() {
         CC=aarch64-none-elf-gcc CXX=aarch64-none-elf-g++ AR=aarch64-none-elf-ar \
         CFLAGS_OPT="-O2" CFLAGS="$ARCH -I/opt/devkitpro/libnx/include -I$HERE/include \
             -D'pthread_attr_setscope(a,b)=0' -D'pthread_attr_setschedpolicy(a,b)=0'" \
-        PREFIX="$DEPS_PREFIX" libraries install-static -k > build.log 2>&1 \
+        PREFIX="$DEPS_PREFIX" install-static -k > build.log 2>&1 \
         || { grep -E "error|undefined" build.log | sort -u | head -80; tail -20 build.log; return 1; }
 }
 if [ ! -f "$DEPS_PREFIX/lib/libopenh264.a" ]; then
