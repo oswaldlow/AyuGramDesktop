@@ -1,0 +1,1254 @@
+diff --git a/cmake/QtPlatformSupport.cmake b/cmake/QtPlatformSupport.cmake
+index 071711a5..946e03fa 100644
+--- a/cmake/QtPlatformSupport.cmake
++++ b/cmake/QtPlatformSupport.cmake
+@@ -67,6 +67,13 @@ else()
+     set(WASM64 0)
+ endif()
+ 
++if(CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
++    set(HORIZON 1)
++    set(UNIX 1)
++else()
++    set(HORIZON 0)
++endif()
++
+ if(CMAKE_SYSTEM_NAME STREQUAL "SunOS")
+     set(SOLARIS 1)
+ else()
+diff --git a/mkspecs/devices/horizon-switch-g++/qmake.conf b/mkspecs/devices/horizon-switch-g++/qmake.conf
+new file mode 100644
+index 00000000..36a67b82
+--- /dev/null
++++ b/mkspecs/devices/horizon-switch-g++/qmake.conf
+@@ -0,0 +1,25 @@
++# Nintendo Switch homebrew: devkitA64 + libnx (Horizon OS). Static only.
++
++MAKEFILE_GENERATOR      = UNIX
++QMAKE_PLATFORM          = horizon unix posix
++CONFIG                 += static
++
++include(../../common/unix.conf)
++include(../../common/gcc-base-unix.conf)
++include(../../common/g++-unix.conf)
++
++QMAKE_CC                = aarch64-none-elf-gcc
++QMAKE_CXX               = aarch64-none-elf-g++
++QMAKE_LINK              = aarch64-none-elf-g++
++QMAKE_LINK_SHLIB        = aarch64-none-elf-g++
++QMAKE_AR                = aarch64-none-elf-ar cqs
++QMAKE_OBJCOPY           = aarch64-none-elf-objcopy
++QMAKE_NM                = aarch64-none-elf-nm -P
++QMAKE_STRIP             = aarch64-none-elf-strip
++
++QMAKE_CFLAGS           += -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE -D__SWITCH__
++QMAKE_CXXFLAGS         += $$QMAKE_CFLAGS
++QMAKE_LFLAGS           += -specs=$$(DEVKITPRO)/libnx/switch.specs
++QMAKE_LIBS             += -lnx -lm
++
++load(qt_config)
+diff --git a/mkspecs/devices/horizon-switch-g++/qplatformdefs.h b/mkspecs/devices/horizon-switch-g++/qplatformdefs.h
+new file mode 100644
+index 00000000..eea81fa2
+--- /dev/null
++++ b/mkspecs/devices/horizon-switch-g++/qplatformdefs.h
+@@ -0,0 +1,29 @@
++// Copyright (C) 2026 The Qt Company Ltd.
++// SPDX-License-Identifier: LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
++
++#ifndef QPLATFORMDEFS_H
++#define QPLATFORMDEFS_H
++
++#include "qglobal.h"
++
++#include <unistd.h>
++#include <pthread.h>
++#include <dirent.h>
++#include <fcntl.h>
++#include <signal.h>
++
++#include <sys/types.h>
++#include <sys/time.h>
++#include <sys/socket.h>
++#include <sys/stat.h>
++#include <netinet/in.h>
++
++#include "../../common/posix/qplatformdefs.h"
++
++#undef QT_OPEN_LARGEFILE
++#define QT_OPEN_LARGEFILE       0
++
++#define QT_SNPRINTF             ::snprintf
++#define QT_VSNPRINTF            ::vsnprintf
++
++#endif // QPLATFORMDEFS_H
+diff --git a/src/corelib/global/qsystemdetection.h b/src/corelib/global/qsystemdetection.h
+index bb669bac..32d87f28 100644
+--- a/src/corelib/global/qsystemdetection.h
++++ b/src/corelib/global/qsystemdetection.h
+@@ -130,6 +130,10 @@
+ #  define Q_OS_VXWORKS
+ #elif defined(__HAIKU__)
+ #  define Q_OS_HAIKU
++#elif defined(__SWITCH__)
++// Nintendo Switch homebrew (Horizon OS, libnx + newlib). POSIX-ish, single
++// process, no fork/exec, no dynamic loading.
++#  define Q_OS_HORIZON
+ #elif defined(__MAKEDEPEND__)
+ #else
+ #  error "Qt has not been ported to this OS - see http://www.qt-project.org/"
+diff --git a/src/corelib/kernel/qeventdispatcher_unix.cpp b/src/corelib/kernel/qeventdispatcher_unix.cpp
+index 5612ce85..0138033a 100644
+--- a/src/corelib/kernel/qeventdispatcher_unix.cpp
++++ b/src/corelib/kernel/qeventdispatcher_unix.cpp
+@@ -97,6 +97,9 @@ static void initThreadPipeFD(int fd)
+ 
+ bool QThreadPipe::init()
+ {
++#if defined(Q_OS_HORIZON)
++    return true;
++#endif
+ #if defined(Q_OS_WASM)
+     // do nothing.
+ #elif defined(Q_OS_VXWORKS) && QT_CONFIG(vxpipedrv)
+@@ -148,11 +151,49 @@ bool QThreadPipe::init()
+ 
+ pollfd QThreadPipe::prepare() const
+ {
++#if defined(Q_OS_HORIZON)
++    return qt_make_pollfd(-1, 0);
++#endif
+     return qt_make_pollfd(fds[0], POLLIN);
+ }
+ 
++#if defined(Q_OS_HORIZON)
++int QThreadPipe::wait(pollfd *pfds, nfds_t nfds, QDeadlineTimer deadline)
++{
++    using namespace std::chrono;
++    for (;;) {
++        if (nfds > 0) {
++            const int ret = ::poll(pfds, nfds, 0);
++            if (ret != 0)
++                return ret;
++        }
++        std::unique_lock<std::mutex> lock(mutex);
++        if (wakeUps.loadAcquire() || deadline.hasExpired())
++            return 0;
++        if (nfds == 0 && deadline.isForever()) {
++            cond.wait(lock);
++            continue;
++        }
++        // Sockets cannot signal the condition variable, so while any are
++        // watched the wait is sliced and they are polled again in between.
++        nanoseconds slice = deadline.isForever() ? nanoseconds(seconds(3600))
++                                                 : deadline.remainingTimeAsDuration();
++        if (nfds > 0)
++            slice = std::min<nanoseconds>(slice, milliseconds(4));
++        cond.wait_for(lock, slice);
++    }
++}
++#endif
++
+ void QThreadPipe::wakeUp()
+ {
++#if defined(Q_OS_HORIZON)
++    if ((wakeUps.fetchAndOrAcquire(1) & 1) == 0) {
++        std::lock_guard<std::mutex> lock(mutex);
++        cond.notify_all();
++    }
++    return;
++#endif
+     if ((wakeUps.fetchAndOrAcquire(1) & 1) == 0) {
+ #  ifdef EFD_CLOEXEC
+         eventfd_write(fds[0], 1);
+@@ -165,6 +206,10 @@ void QThreadPipe::wakeUp()
+ 
+ int QThreadPipe::check(const pollfd &pfd)
+ {
++#if defined(Q_OS_HORIZON)
++    Q_UNUSED(pfd);
++    return wakeUps.testAndSetRelease(1, 0) ? 1 : 0;
++#endif
+     Q_ASSERT(pfd.fd == fds[0]);
+ 
+     char c[16];
+@@ -479,6 +524,18 @@ bool QEventDispatcherUNIX::processEvents(QEventLoop::ProcessEventsFlags flags)
+     d->pollfds.append(d->threadPipe.prepare());
+ 
+     int nevents = 0;
++#if defined(Q_OS_HORIZON)
++    {
++        const pollfd pipeFd = d->pollfds.takeLast();
++        const int ready = d->threadPipe.wait(d->pollfds.data(), d->pollfds.size(), deadline);
++        nevents += d->threadPipe.check(pipeFd);
++        if (ready < 0)
++            qErrnoWarning("poll");
++        else if (ready > 0 && include_notifiers)
++            nevents += d->activateSocketNotifiers();
++    }
++    if (false)
++#endif
+     switch (qt_safe_poll(d->pollfds.data(), d->pollfds.size(), deadline)) {
+     case -1:
+         qErrnoWarning("qt_safe_poll");
+diff --git a/src/corelib/kernel/qeventdispatcher_unix_p.h b/src/corelib/kernel/qeventdispatcher_unix_p.h
+index 54a9e7b8..9c642d2a 100644
+--- a/src/corelib/kernel/qeventdispatcher_unix_p.h
++++ b/src/corelib/kernel/qeventdispatcher_unix_p.h
+@@ -40,6 +40,12 @@ struct Q_CORE_EXPORT QSocketNotifierSetUNIX final
+ 
+ Q_DECLARE_TYPEINFO(QSocketNotifierSetUNIX, Q_PRIMITIVE_TYPE);
+ 
++#if defined(Q_OS_HORIZON)
++#  include <condition_variable>
++#  include <mutex>
++#  include <QtCore/qdeadlinetimer.h>
++#endif
++
+ struct QThreadPipe
+ {
+     QThreadPipe();
+@@ -56,6 +62,14 @@ struct QThreadPipe
+     int fds[2] = { -1, -1 };
+     QAtomicInt wakeUps;
+ 
++#if defined(Q_OS_HORIZON)
++    // No pipe or eventfd on Horizon: a wake-up is a flag and a condition
++    // variable, and waiting polls the sockets in short slices between them.
++    int wait(pollfd *fds, nfds_t nfds, QDeadlineTimer deadline);
++    std::mutex mutex;
++    std::condition_variable cond;
++#endif
++
+ #if defined(Q_OS_VXWORKS)
+     static constexpr int len_name = 20;
+     char name[len_name] = {};
+diff --git a/src/gui/CMakeLists.txt b/src/gui/CMakeLists.txt
+index b04556eb..32b90314 100644
+--- a/src/gui/CMakeLists.txt
++++ b/src/gui/CMakeLists.txt
+@@ -27,6 +27,8 @@ if (QT_FEATURE_gui)
+         set(_default_platform "haiku")
+     elseif(WASM)
+         set(_default_platform "wasm")
++    elseif(HORIZON)
++        set(_default_platform "horizon")
+     else()
+         set(_default_platform "xcb")
+     endif()
+diff --git a/src/plugins/platforms/CMakeLists.txt b/src/plugins/platforms/CMakeLists.txt
+index 498a0772..2f9892b7 100644
+--- a/src/plugins/platforms/CMakeLists.txt
++++ b/src/plugins/platforms/CMakeLists.txt
+@@ -7,6 +7,9 @@ endif()
+ if(NOT WASM)
+     add_subdirectory(minimal)
+ endif()
++if(HORIZON)
++    add_subdirectory(horizon)
++endif()
+ if(QT_FEATURE_freetype AND NOT WASM)
+     add_subdirectory(offscreen)
+ endif()
+diff --git a/src/plugins/platforms/horizon/CMakeLists.txt b/src/plugins/platforms/horizon/CMakeLists.txt
+new file mode 100644
+index 00000000..e957665f
+--- /dev/null
++++ b/src/plugins/platforms/horizon/CMakeLists.txt
+@@ -0,0 +1,24 @@
++# Nintendo Switch (Horizon OS, libnx) platform plugin: a software compositor
++# on the console's framebuffer, touch screen and controller input, and the
++# console's shared system fonts.
++
++qt_find_package(WrapFreetype MODULE PROVIDED_TARGETS WrapFreetype::WrapFreetype)
++
++qt_internal_add_plugin(QHorizonIntegrationPlugin
++    OUTPUT_NAME qhorizon
++    PLUGIN_TYPE platforms
++    DEFAULT_IF "horizon" IN_LIST QT_QPA_PLATFORMS
++    SOURCES
++        main.cpp
++        qhorizonintegration.cpp qhorizonintegration.h
++        qhorizoncompositor.cpp qhorizoncompositor.h
++        qhorizoninput.cpp qhorizoninput.h
++        qhorizonfontdatabase.cpp qhorizonfontdatabase.h
++    LIBRARIES
++        Qt::Core
++        Qt::CorePrivate
++        Qt::Gui
++        Qt::GuiPrivate
++        WrapFreetype::WrapFreetype
++        nx
++)
+diff --git a/src/plugins/platforms/horizon/horizon.json b/src/plugins/platforms/horizon/horizon.json
+new file mode 100644
+index 00000000..dd34564f
+--- /dev/null
++++ b/src/plugins/platforms/horizon/horizon.json
+@@ -0,0 +1,3 @@
++{
++    "Keys": [ "horizon" ]
++}
+diff --git a/src/plugins/platforms/horizon/main.cpp b/src/plugins/platforms/horizon/main.cpp
+new file mode 100644
+index 00000000..ce850481
+--- /dev/null
++++ b/src/plugins/platforms/horizon/main.cpp
+@@ -0,0 +1,26 @@
++// Copyright (C) 2026 AyuGram Desktop NX contributors
++// SPDX-License-Identifier: LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
++
++#include <qpa/qplatformintegrationplugin.h>
++#include "qhorizonintegration.h"
++
++QT_BEGIN_NAMESPACE
++
++using namespace Qt::StringLiterals;
++
++class QHorizonIntegrationPlugin : public QPlatformIntegrationPlugin
++{
++    Q_OBJECT
++    Q_PLUGIN_METADATA(IID QPlatformIntegrationFactoryInterface_iid FILE "horizon.json")
++public:
++    QPlatformIntegration *create(const QString &system, const QStringList &params) override
++    {
++        if (!system.compare("horizon"_L1, Qt::CaseInsensitive))
++            return new QHorizonIntegration(params);
++        return nullptr;
++    }
++};
++
++QT_END_NAMESPACE
++
++#include "main.moc"
+diff --git a/src/plugins/platforms/horizon/qhorizoncompositor.cpp b/src/plugins/platforms/horizon/qhorizoncompositor.cpp
+new file mode 100644
+index 00000000..c9543d6f
+--- /dev/null
++++ b/src/plugins/platforms/horizon/qhorizoncompositor.cpp
+@@ -0,0 +1,135 @@
++// Copyright (C) 2026 AyuGram Desktop NX contributors
++// SPDX-License-Identifier: LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
++
++#include "qhorizoncompositor.h"
++#include "qhorizonintegration.h"
++
++#include <QtGui/qpainter.h>
++#include <QtGui/qwindow.h>
++
++QT_BEGIN_NAMESPACE
++
++QHorizonCompositor::QHorizonCompositor() = default;
++
++QHorizonCompositor::~QHorizonCompositor()
++{
++    if (m_open)
++        framebufferClose(&m_fb);
++}
++
++bool QHorizonCompositor::open()
++{
++    NWindow *win = nwindowGetDefault();
++    // BGRA in memory is QImage::Format_ARGB32 on a little-endian CPU, so
++    // windows are drawn straight into the framebuffer without a conversion.
++    if (R_FAILED(framebufferCreate(&m_fb, win, QHorizonScreen::Width, QHorizonScreen::Height,
++                                   PIXEL_FORMAT_BGRA_8888, 2))) {
++        qWarning("QHorizonCompositor: framebufferCreate failed");
++        return false;
++    }
++    framebufferMakeLinear(&m_fb);
++    m_open = true;
++    return true;
++}
++
++void QHorizonCompositor::show(QHorizonWindow *window)
++{
++    m_stack.removeAll(window);
++    m_stack.append(window);
++    m_dirty = true;
++}
++
++void QHorizonCompositor::hide(QHorizonWindow *window)
++{
++    m_stack.removeAll(window);
++    m_dirty = true;
++}
++
++void QHorizonCompositor::raise(QHorizonWindow *window)
++{
++    if (m_stack.removeAll(window))
++        m_stack.append(window);
++    m_dirty = true;
++}
++
++void QHorizonCompositor::lower(QHorizonWindow *window)
++{
++    if (m_stack.removeAll(window))
++        m_stack.prepend(window);
++    m_dirty = true;
++}
++
++void QHorizonCompositor::setBackingStore(QWindow *window, QHorizonBackingStore *store)
++{
++    m_stores.insert(window, store);
++    m_dirty = true;
++}
++
++void QHorizonCompositor::removeBackingStore(QHorizonBackingStore *store)
++{
++    for (auto it = m_stores.begin(); it != m_stores.end();) {
++        if (it.value() == store)
++            it = m_stores.erase(it);
++        else
++            ++it;
++    }
++    m_dirty = true;
++}
++
++void QHorizonCompositor::present()
++{
++    if (!m_open || !m_dirty)
++        return;
++    m_dirty = false;
++
++    u32 stride = 0;
++    auto *pixels = static_cast<uchar *>(framebufferBegin(&m_fb, &stride));
++    QImage target(pixels, QHorizonScreen::Width, QHorizonScreen::Height, int(stride),
++                  QImage::Format_ARGB32_Premultiplied);
++    const QRect screenRect(0, 0, QHorizonScreen::Width, QHorizonScreen::Height);
++
++    QPainter painter(&target);
++    bool covered = false;
++    for (QHorizonWindow *w : std::as_const(m_stack)) {
++        QHorizonBackingStore *store = m_stores.value(w->window());
++        if (!store || store->image().isNull())
++            continue;
++        const QRect rect = w->geometry();
++        if (!covered) {
++            if (rect.contains(screenRect)) {
++                // The bottom window covers the screen: a straight copy, no
++                // blending and no clear.
++                painter.setCompositionMode(QPainter::CompositionMode_Source);
++            } else {
++                painter.setCompositionMode(QPainter::CompositionMode_Source);
++                painter.fillRect(screenRect, Qt::black);
++                painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
++            }
++            covered = true;
++        } else {
++            painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
++        }
++        painter.drawImage(rect.topLeft(), store->image(), QRect(QPoint(), rect.size()));
++    }
++    if (!covered)
++        painter.fillRect(screenRect, Qt::black);
++    painter.end();
++
++    framebufferEnd(&m_fb);
++}
++
++QWindow *QHorizonCompositor::windowAt(const QPoint &pos) const
++{
++    for (auto it = m_stack.crbegin(); it != m_stack.crend(); ++it) {
++        if ((*it)->geometry().contains(pos))
++            return (*it)->window();
++    }
++    return nullptr;
++}
++
++QWindow *QHorizonCompositor::topWindow() const
++{
++    return m_stack.isEmpty() ? nullptr : m_stack.last()->window();
++}
++
++QT_END_NAMESPACE
+diff --git a/src/plugins/platforms/horizon/qhorizoncompositor.h b/src/plugins/platforms/horizon/qhorizoncompositor.h
+new file mode 100644
+index 00000000..34ee77c5
+--- /dev/null
++++ b/src/plugins/platforms/horizon/qhorizoncompositor.h
+@@ -0,0 +1,55 @@
++// Copyright (C) 2026 AyuGram Desktop NX contributors
++// SPDX-License-Identifier: LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
++
++#ifndef QHORIZONCOMPOSITOR_H
++#define QHORIZONCOMPOSITOR_H
++
++#include <QtCore/qhash.h>
++#include <QtCore/qlist.h>
++#include <QtCore/qpoint.h>
++
++#include <switch.h>
++
++QT_BEGIN_NAMESPACE
++
++class QWindow;
++class QHorizonWindow;
++class QHorizonBackingStore;
++
++// There is one layer on the console, so every top-level window is drawn into
++// the framebuffer here, bottom to top, the way a window system would.
++class QHorizonCompositor
++{
++public:
++    QHorizonCompositor();
++    ~QHorizonCompositor();
++
++    bool open();
++
++    void show(QHorizonWindow *window);
++    void hide(QHorizonWindow *window);
++    void raise(QHorizonWindow *window);
++    void lower(QHorizonWindow *window);
++
++    void setBackingStore(QWindow *window, QHorizonBackingStore *store);
++    void removeBackingStore(QHorizonBackingStore *store);
++
++    void scheduleFrame() { m_dirty = true; }
++    // Draws a frame if anything changed. Called once per input tick, so the
++    // console's vsync paces it.
++    void present();
++
++    QWindow *windowAt(const QPoint &screenPos) const;
++    QWindow *topWindow() const;
++
++private:
++    QList<QHorizonWindow *> m_stack; // bottom to top
++    QHash<QWindow *, QHorizonBackingStore *> m_stores;
++    Framebuffer m_fb = {};
++    bool m_open = false;
++    bool m_dirty = true;
++};
++
++QT_END_NAMESPACE
++
++#endif
+diff --git a/src/plugins/platforms/horizon/qhorizonfontdatabase.cpp b/src/plugins/platforms/horizon/qhorizonfontdatabase.cpp
+new file mode 100644
+index 00000000..d9545e9e
+--- /dev/null
++++ b/src/plugins/platforms/horizon/qhorizonfontdatabase.cpp
+@@ -0,0 +1,63 @@
++// Copyright (C) 2026 AyuGram Desktop NX contributors
++// SPDX-License-Identifier: LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
++
++#include "qhorizonfontdatabase.h"
++
++#include <QtCore/qdir.h>
++#include <QtGui/qfont.h>
++
++#include <switch.h>
++
++QT_BEGIN_NAMESPACE
++
++void QHorizonFontDatabase::populateFontDatabase()
++{
++    // Fonts the app brings (romfs:/fonts, or QT_QPA_FONTDIR) come first.
++    QFreeTypeFontDatabase::populateFontDatabase();
++
++    static const PlSharedFontType types[] = {
++        PlSharedFontType_Standard,
++        PlSharedFontType_ChineseSimplified,
++        PlSharedFontType_ExtChineseSimplified,
++        PlSharedFontType_ChineseTraditional,
++        PlSharedFontType_KO,
++        PlSharedFontType_NintendoExt,
++    };
++    for (PlSharedFontType type : types) {
++        PlFontData font = {};
++        if (R_FAILED(plGetSharedFontByType(&font, type)) || !font.address)
++            continue;
++        const QByteArray data = QByteArray::fromRawData(static_cast<const char *>(font.address),
++                                                        qsizetype(font.size));
++        const QStringList families = addTTFile(data, QByteArray());
++        for (const QString &family : families) {
++            if (!m_families.contains(family))
++                m_families.append(family);
++        }
++    }
++}
++
++QString QHorizonFontDatabase::fontDir() const
++{
++    const QByteArray env = qgetenv("QT_QPA_FONTDIR");
++    return env.isEmpty() ? QStringLiteral("romfs:/fonts") : QString::fromLocal8Bit(env);
++}
++
++QFont QHorizonFontDatabase::defaultFont() const
++{
++    return QFont(m_families.isEmpty() ? QString() : m_families.first());
++}
++
++QStringList QHorizonFontDatabase::fallbacksForFamily(const QString &family, QFont::Style style,
++                                                     QFont::StyleHint styleHint,
++                                                     QFontDatabasePrivate::ExtendedScript script) const
++{
++    QStringList result = QFreeTypeFontDatabase::fallbacksForFamily(family, style, styleHint, script);
++    for (const QString &f : m_families) {
++        if (!result.contains(f))
++            result.append(f);
++    }
++    return result;
++}
++
++QT_END_NAMESPACE
+diff --git a/src/plugins/platforms/horizon/qhorizonfontdatabase.h b/src/plugins/platforms/horizon/qhorizonfontdatabase.h
+new file mode 100644
+index 00000000..7183f67c
+--- /dev/null
++++ b/src/plugins/platforms/horizon/qhorizonfontdatabase.h
+@@ -0,0 +1,30 @@
++// Copyright (C) 2026 AyuGram Desktop NX contributors
++// SPDX-License-Identifier: LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
++
++#ifndef QHORIZONFONTDATABASE_H
++#define QHORIZONFONTDATABASE_H
++
++#include <QtGui/private/qfreetypefontdatabase_p.h>
++
++QT_BEGIN_NAMESPACE
++
++// The console's shared system fonts (Latin + Japanese, Simplified and
++// Traditional Chinese, Korean, Nintendo symbols) are already in memory; they
++// are registered from there, so the app ships no fonts of its own for CJK.
++class QHorizonFontDatabase : public QFreeTypeFontDatabase
++{
++public:
++    void populateFontDatabase() override;
++    QString fontDir() const override;
++    QFont defaultFont() const override;
++    QStringList fallbacksForFamily(const QString &family, QFont::Style style,
++                                   QFont::StyleHint styleHint,
++                                   QFontDatabasePrivate::ExtendedScript script) const override;
++
++private:
++    QStringList m_families;
++};
++
++QT_END_NAMESPACE
++
++#endif
+diff --git a/src/plugins/platforms/horizon/qhorizoninput.cpp b/src/plugins/platforms/horizon/qhorizoninput.cpp
+new file mode 100644
+index 00000000..25745859
+--- /dev/null
++++ b/src/plugins/platforms/horizon/qhorizoninput.cpp
+@@ -0,0 +1,205 @@
++// Copyright (C) 2026 AyuGram Desktop NX contributors
++// SPDX-License-Identifier: LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
++
++#include "qhorizoninput.h"
++#include "qhorizoncompositor.h"
++#include "qhorizonintegration.h"
++
++#include <QtCore/qcoreapplication.h>
++#include <QtGui/qguiapplication.h>
++#include <QtGui/qpointingdevice.h>
++#include <QtGui/qwindow.h>
++#include <qpa/qwindowsysteminterface.h>
++
++#include <cmath>
++
++QT_BEGIN_NAMESPACE
++
++namespace {
++
++struct ButtonKey
++{
++    u64 button;
++    int key;
++    const char *text;
++};
++
++// A is "activate", B is "back": Return and Escape are what Qt's widgets (and
++// Telegram Desktop) already understand for those.
++constexpr ButtonKey kButtonKeys[] = {
++    { HidNpadButton_A, Qt::Key_Return, "\r" },
++    { HidNpadButton_B, Qt::Key_Escape, "\x1b" },
++    { HidNpadButton_X, Qt::Key_Backspace, "\b" },
++    { HidNpadButton_Y, Qt::Key_Space, " " },
++    { HidNpadButton_Up, Qt::Key_Up, nullptr },
++    { HidNpadButton_Down, Qt::Key_Down, nullptr },
++    { HidNpadButton_Left, Qt::Key_Left, nullptr },
++    { HidNpadButton_Right, Qt::Key_Right, nullptr },
++    { HidNpadButton_L, Qt::Key_PageUp, nullptr },
++    { HidNpadButton_R, Qt::Key_PageDown, nullptr },
++    { HidNpadButton_ZL, Qt::Key_Backtab, nullptr },
++    { HidNpadButton_ZR, Qt::Key_Tab, "\t" },
++    { HidNpadButton_Plus, Qt::Key_Menu, nullptr },
++    { HidNpadButton_Minus, Qt::Key_Back, nullptr },
++};
++
++} // namespace
++
++QHorizonInput::QHorizonInput(QHorizonCompositor *compositor)
++    : m_compositor(compositor)
++{
++}
++
++QHorizonInput::~QHorizonInput() = default;
++
++void QHorizonInput::start()
++{
++    padConfigureInput(1, HidNpadStyleSet_NpadStandard);
++    padInitializeDefault(&m_pad);
++    hidInitializeTouchScreen();
++
++    m_touchDevice = new QPointingDevice(QStringLiteral("Switch touch screen"), 1,
++                                        QInputDevice::DeviceType::TouchScreen,
++                                        QPointingDevice::PointerType::Finger,
++                                        QInputDevice::Capability::Position
++                                            | QInputDevice::Capability::Area
++                                            | QInputDevice::Capability::NormalizedPosition,
++                                        10, 0);
++    QWindowSystemInterface::registerInputDevice(m_touchDevice);
++
++    m_timer.start(16, Qt::PreciseTimer, this);
++}
++
++void QHorizonInput::timerEvent(QTimerEvent *event)
++{
++    if (event->timerId() != m_timer.timerId())
++        return QObject::timerEvent(event);
++
++    if (!appletMainLoop()) {
++        QCoreApplication::quit();
++        return;
++    }
++    padUpdate(&m_pad);
++    pollTouch();
++    pollButtons();
++    pollSticks();
++    m_compositor->present();
++}
++
++QWindow *QHorizonInput::keyTarget() const
++{
++    if (QWindow *focus = QGuiApplication::focusWindow())
++        return focus;
++    return m_compositor->topWindow();
++}
++
++void QHorizonInput::pollTouch()
++{
++    HidTouchScreenState state = {};
++    if (!hidGetTouchScreenStates(&state, 1))
++        return;
++
++    QList<QWindowSystemInterface::TouchPoint> points;
++    QHash<int, QPointF> current;
++    const s32 count = qMin<s32>(state.count, 16);
++    for (s32 i = 0; i < count; ++i) {
++        const HidTouchState &t = state.touches[i];
++        const int id = int(t.finger_id);
++        const QPointF pos(t.x, t.y);
++        current.insert(id, pos);
++
++        QWindowSystemInterface::TouchPoint tp;
++        tp.id = id;
++        const auto previous = m_touches.constFind(id);
++        if (previous == m_touches.cend())
++            tp.state = QEventPoint::State::Pressed;
++        else if (*previous != pos)
++            tp.state = QEventPoint::State::Updated;
++        else
++            tp.state = QEventPoint::State::Stationary;
++        const qreal w = qMax<qreal>(1, t.diameter_x);
++        const qreal h = qMax<qreal>(1, t.diameter_y);
++        tp.area = QRectF(pos.x() - w / 2, pos.y() - h / 2, w, h);
++        tp.normalPosition = QPointF(pos.x() / QHorizonScreen::Width,
++                                    pos.y() / QHorizonScreen::Height);
++        tp.pressure = 1;
++        points.append(tp);
++    }
++    for (auto it = m_touches.cbegin(); it != m_touches.cend(); ++it) {
++        if (current.contains(it.key()))
++            continue;
++        QWindowSystemInterface::TouchPoint tp;
++        tp.id = it.key();
++        tp.state = QEventPoint::State::Released;
++        tp.area = QRectF(it.value() - QPointF(0.5, 0.5), QSizeF(1, 1));
++        tp.normalPosition = QPointF(it.value().x() / QHorizonScreen::Width,
++                                    it.value().y() / QHorizonScreen::Height);
++        tp.pressure = 0;
++        points.append(tp);
++    }
++
++    if (points.isEmpty())
++        return;
++
++    // A touch sequence belongs to the window it started in, as on a desktop.
++    if (m_touches.isEmpty() || !m_touchWindow) {
++        const QPoint first = points.first().area.center().toPoint();
++        m_touchWindow = m_compositor->windowAt(first);
++        if (!m_touchWindow)
++            m_touchWindow = m_compositor->topWindow();
++    }
++    m_touches = current;
++
++    bool onlyStationary = true;
++    for (const auto &p : std::as_const(points))
++        onlyStationary &= (p.state == QEventPoint::State::Stationary);
++    if (m_touchWindow && !onlyStationary)
++        QWindowSystemInterface::handleTouchEvent(m_touchWindow, m_touchDevice, points);
++    if (m_touches.isEmpty())
++        m_touchWindow = nullptr;
++}
++
++void QHorizonInput::pollButtons()
++{
++    const u64 down = padGetButtonsDown(&m_pad);
++    const u64 up = padGetButtonsUp(&m_pad);
++    if (!down && !up)
++        return;
++    QWindow *target = keyTarget();
++    if (!target)
++        return;
++    for (const ButtonKey &b : kButtonKeys) {
++        const QString text = b.text ? QString::fromLatin1(b.text) : QString();
++        if (down & b.button) {
++            QWindowSystemInterface::handleKeyEvent(target, QEvent::KeyPress, b.key,
++                                                   Qt::NoModifier, text);
++        }
++        if (up & b.button) {
++            QWindowSystemInterface::handleKeyEvent(target, QEvent::KeyRelease, b.key,
++                                                   Qt::NoModifier, text);
++        }
++    }
++}
++
++void QHorizonInput::pollSticks()
++{
++    // Right stick: scroll whatever is under the last touch, or the window.
++    const HidAnalogStickState right = padGetStickPos(&m_pad, 1);
++    if (std::abs(right.y) < 6000) {
++        m_wheelRemainder = 0;
++        return;
++    }
++    QWindow *target = m_compositor->windowAt(QPoint(QHorizonScreen::Width / 2,
++                                                    QHorizonScreen::Height / 2));
++    if (!target)
++        return;
++    // Up on the stick scrolls up, like a wheel turned away; about three
++    // notches a second at full tilt.
++    const int delta = int(right.y / 32767.0 * 24);
++    const QPointF global = target->geometry().center();
++    const QPointF local = global - target->geometry().topLeft();
++    QWindowSystemInterface::handleWheelEvent(target, local, global, QPoint(0, delta * 2),
++                                             QPoint(0, delta));
++}
++
++QT_END_NAMESPACE
+diff --git a/src/plugins/platforms/horizon/qhorizoninput.h b/src/plugins/platforms/horizon/qhorizoninput.h
+new file mode 100644
+index 00000000..f22d2c45
+--- /dev/null
++++ b/src/plugins/platforms/horizon/qhorizoninput.h
+@@ -0,0 +1,54 @@
++// Copyright (C) 2026 AyuGram Desktop NX contributors
++// SPDX-License-Identifier: LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
++
++#ifndef QHORIZONINPUT_H
++#define QHORIZONINPUT_H
++
++#include <QtCore/qbasictimer.h>
++#include <QtCore/qhash.h>
++#include <QtCore/qobject.h>
++#include <QtCore/qpoint.h>
++#include <QtCore/qpointer.h>
++
++#include <switch.h>
++
++QT_BEGIN_NAMESPACE
++
++class QPointingDevice;
++class QWindow;
++class QHorizonCompositor;
++
++// Reads the touch screen and the controllers once per frame and turns them
++// into Qt events: touches into touch events (which Qt also turns into mouse
++// presses for widgets that do not take touch), buttons into keys, the right
++// stick into wheel scrolling. The same tick runs the applet loop (HOME,
++// sleep, exit requests) and presents the compositor's frame.
++class QHorizonInput : public QObject
++{
++public:
++    explicit QHorizonInput(QHorizonCompositor *compositor);
++    ~QHorizonInput() override;
++
++    void start();
++
++protected:
++    void timerEvent(QTimerEvent *event) override;
++
++private:
++    void pollTouch();
++    void pollButtons();
++    void pollSticks();
++    QWindow *keyTarget() const;
++
++    QHorizonCompositor *m_compositor;
++    QBasicTimer m_timer;
++    PadState m_pad = {};
++    QPointingDevice *m_touchDevice = nullptr;
++    QHash<int, QPointF> m_touches; // finger id -> last position
++    QPointer<QWindow> m_touchWindow;
++    int m_wheelRemainder = 0;
++};
++
++QT_END_NAMESPACE
++
++#endif
+diff --git a/src/plugins/platforms/horizon/qhorizonintegration.cpp b/src/plugins/platforms/horizon/qhorizonintegration.cpp
+new file mode 100644
+index 00000000..5a9e245e
+--- /dev/null
++++ b/src/plugins/platforms/horizon/qhorizonintegration.cpp
+@@ -0,0 +1,232 @@
++// Copyright (C) 2026 AyuGram Desktop NX contributors
++// SPDX-License-Identifier: LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
++
++#include "qhorizonintegration.h"
++#include "qhorizoncompositor.h"
++#include "qhorizonfontdatabase.h"
++#include "qhorizoninput.h"
++
++#include <QtGui/private/qguiapplication_p.h>
++#include <QtGui/private/qunixeventdispatcher_qpa_p.h>
++#include <QtGui/qwindow.h>
++#include <qpa/qwindowsysteminterface.h>
++
++#include <switch.h>
++
++QT_BEGIN_NAMESPACE
++
++namespace {
++QHorizonIntegration *g_instance = nullptr;
++
++QHorizonCompositor *compositor()
++{
++    return g_instance ? g_instance->compositor() : nullptr;
++}
++
++bool isPopupLike(const QWindow *window)
++{
++    const Qt::WindowType type = window->type();
++    return type == Qt::Popup || type == Qt::ToolTip || type == Qt::SplashScreen
++        || type == Qt::Drawer;
++}
++} // namespace
++
++// ── Windows ─────────────────────────────────────────────────────────────────
++
++QHorizonWindow::QHorizonWindow(QWindow *window)
++    : QPlatformWindow(window)
++{
++    QPlatformWindow::setGeometry(window->geometry());
++}
++
++QHorizonWindow::~QHorizonWindow()
++{
++    if (QHorizonCompositor *c = compositor())
++        c->hide(this);
++}
++
++// Ordinary top-level windows fill the screen: there is no window manager to
++// move or resize them, and one app owns the whole display anyway. Dialogs,
++// menus and tooltips keep their size and are kept on the screen.
++bool QHorizonWindow::isTopLevelFullScreen() const
++{
++    const QWindow *w = window();
++    if (w->parent() || w->transientParent())
++        return false;
++    const Qt::WindowType type = w->type();
++    return type == Qt::Window || type == Qt::Widget;
++}
++
++void QHorizonWindow::setGeometry(const QRect &requested)
++{
++    const QRect screen(0, 0, QHorizonScreen::Width, QHorizonScreen::Height);
++    QRect rect = requested;
++    if (!window()->parent()) {
++        if (isTopLevelFullScreen()) {
++            rect = screen;
++        } else {
++            rect.setSize(rect.size().boundedTo(screen.size()));
++            if (rect.right() > screen.right())
++                rect.moveRight(screen.right());
++            if (rect.bottom() > screen.bottom())
++                rect.moveBottom(screen.bottom());
++            if (rect.left() < 0)
++                rect.moveLeft(0);
++            if (rect.top() < 0)
++                rect.moveTop(0);
++        }
++    }
++    QPlatformWindow::setGeometry(rect);
++    QWindowSystemInterface::handleGeometryChange(window(), rect);
++    if (m_visible)
++        QWindowSystemInterface::handleExposeEvent(window(), QRect(QPoint(), rect.size()));
++    if (QHorizonCompositor *c = compositor())
++        c->scheduleFrame();
++}
++
++void QHorizonWindow::setVisible(bool visible)
++{
++    if (visible == m_visible)
++        return;
++    m_visible = visible;
++    QHorizonCompositor *c = compositor();
++    if (visible) {
++        // Apply the full-screen rule before the first paint.
++        setGeometry(window()->geometry());
++        if (c)
++            c->show(this);
++        QWindowSystemInterface::handleExposeEvent(window(), QRect(QPoint(), geometry().size()));
++        if (!isPopupLike(window()))
++            requestActivateWindow();
++    } else {
++        if (c)
++            c->hide(this);
++        QWindowSystemInterface::handleExposeEvent(window(), QRegion());
++        if (QGuiApplication::focusWindow() == window() && c) {
++            if (QWindow *next = c->topWindow())
++                QWindowSystemInterface::handleFocusWindowChanged(next, Qt::ActiveWindowFocusReason);
++        }
++    }
++}
++
++void QHorizonWindow::raise()
++{
++    if (QHorizonCompositor *c = compositor())
++        c->raise(this);
++}
++
++void QHorizonWindow::lower()
++{
++    if (QHorizonCompositor *c = compositor())
++        c->lower(this);
++}
++
++void QHorizonWindow::requestActivateWindow()
++{
++    QWindowSystemInterface::handleFocusWindowChanged(window(), Qt::ActiveWindowFocusReason);
++}
++
++// ── Backing stores ──────────────────────────────────────────────────────────
++
++QHorizonBackingStore::QHorizonBackingStore(QWindow *window)
++    : QPlatformBackingStore(window)
++{
++    if (QHorizonCompositor *c = compositor())
++        c->setBackingStore(window, this);
++}
++
++QHorizonBackingStore::~QHorizonBackingStore()
++{
++    if (QHorizonCompositor *c = compositor())
++        c->removeBackingStore(this);
++}
++
++void QHorizonBackingStore::flush(QWindow *, const QRegion &, const QPoint &)
++{
++    if (QHorizonCompositor *c = compositor())
++        c->scheduleFrame();
++}
++
++void QHorizonBackingStore::resize(const QSize &size, const QRegion &)
++{
++    if (m_image.size() != size)
++        m_image = QImage(size, QImage::Format_ARGB32_Premultiplied);
++}
++
++// ── Integration ─────────────────────────────────────────────────────────────
++
++QHorizonIntegration::QHorizonIntegration(const QStringList &)
++{
++    g_instance = this;
++}
++
++QHorizonIntegration::~QHorizonIntegration()
++{
++    m_input.reset();
++    if (m_screen)
++        QWindowSystemInterface::handleScreenRemoved(m_screen);
++    m_compositor.reset();
++    plExit();
++    g_instance = nullptr;
++}
++
++QHorizonIntegration *QHorizonIntegration::instance()
++{
++    return g_instance;
++}
++
++void QHorizonIntegration::initialize()
++{
++    plInitialize(PlServiceType_User);
++
++    m_compositor = std::make_unique<QHorizonCompositor>();
++    m_compositor->open();
++
++    m_screen = new QHorizonScreen;
++    QWindowSystemInterface::handleScreenAdded(m_screen, true);
++
++    m_input = std::make_unique<QHorizonInput>(m_compositor.get());
++    m_input->start();
++}
++
++bool QHorizonIntegration::hasCapability(Capability cap) const
++{
++    switch (cap) {
++    case ThreadedPixmaps:
++    case MultipleWindows:
++    case NonFullScreenWindows:
++    case ForeignWindows:
++        return cap != ForeignWindows;
++    default:
++        return QPlatformIntegration::hasCapability(cap);
++    }
++}
++
++QPlatformWindow *QHorizonIntegration::createPlatformWindow(QWindow *window) const
++{
++    return new QHorizonWindow(window);
++}
++
++QPlatformBackingStore *QHorizonIntegration::createPlatformBackingStore(QWindow *window) const
++{
++    return new QHorizonBackingStore(window);
++}
++
++QAbstractEventDispatcher *QHorizonIntegration::createEventDispatcher() const
++{
++    return new QUnixEventDispatcherQPA;
++}
++
++QPlatformFontDatabase *QHorizonIntegration::fontDatabase() const
++{
++    if (!m_fontDatabase)
++        m_fontDatabase = std::make_unique<QHorizonFontDatabase>();
++    return m_fontDatabase.get();
++}
++
++QStringList QHorizonIntegration::themeNames() const
++{
++    return { QStringLiteral("horizon") };
++}
++
++QT_END_NAMESPACE
+diff --git a/src/plugins/platforms/horizon/qhorizonintegration.h b/src/plugins/platforms/horizon/qhorizonintegration.h
+new file mode 100644
+index 00000000..9c66feff
+--- /dev/null
++++ b/src/plugins/platforms/horizon/qhorizonintegration.h
+@@ -0,0 +1,109 @@
++// Copyright (C) 2026 AyuGram Desktop NX contributors
++// SPDX-License-Identifier: LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
++
++#ifndef QHORIZONINTEGRATION_H
++#define QHORIZONINTEGRATION_H
++
++#include <qpa/qplatformintegration.h>
++#include <qpa/qplatformscreen.h>
++#include <qpa/qplatformwindow.h>
++#include <qpa/qplatformbackingstore.h>
++
++#include <QtGui/qimage.h>
++
++#include <memory>
++
++QT_BEGIN_NAMESPACE
++
++class QHorizonCompositor;
++class QHorizonInput;
++class QHorizonFontDatabase;
++
++// The console's panel: 1280x720 in handheld mode, and the same framebuffer
++// scaled by the dock in TV mode.
++class QHorizonScreen : public QPlatformScreen
++{
++public:
++    static constexpr int Width = 1280;
++    static constexpr int Height = 720;
++
++    QRect geometry() const override { return QRect(0, 0, Width, Height); }
++    int depth() const override { return 32; }
++    QImage::Format format() const override { return QImage::Format_ARGB32_Premultiplied; }
++    // 6.2" 16:9 panel.
++    QSizeF physicalSize() const override { return QSizeF(137.0, 77.0); }
++    QDpi logicalDpi() const override { return QDpi(96, 96); }
++    qreal refreshRate() const override { return 60; }
++    QString name() const override { return QStringLiteral("Switch"); }
++    QPlatformCursor *cursor() const override { return nullptr; }
++};
++
++class QHorizonWindow : public QPlatformWindow
++{
++public:
++    explicit QHorizonWindow(QWindow *window);
++    ~QHorizonWindow() override;
++
++    void setGeometry(const QRect &rect) override;
++    void setVisible(bool visible) override;
++    void raise() override;
++    void lower() override;
++    void requestActivateWindow() override;
++    void propagateSizeHints() override {}
++    WId winId() const override { return WId(this); }
++    bool isExposed() const override { return m_visible; }
++
++    bool isTopLevelFullScreen() const;
++
++private:
++    bool m_visible = false;
++};
++
++class QHorizonBackingStore : public QPlatformBackingStore
++{
++public:
++    explicit QHorizonBackingStore(QWindow *window);
++    ~QHorizonBackingStore() override;
++
++    QPaintDevice *paintDevice() override { return &m_image; }
++    void flush(QWindow *window, const QRegion &region, const QPoint &offset) override;
++    void resize(const QSize &size, const QRegion &staticContents) override;
++    QImage toImage() const override { return m_image; }
++
++    const QImage &image() const { return m_image; }
++
++private:
++    QImage m_image;
++};
++
++class QHorizonIntegration : public QPlatformIntegration
++{
++public:
++    explicit QHorizonIntegration(const QStringList &params);
++    ~QHorizonIntegration() override;
++
++    static QHorizonIntegration *instance();
++
++    void initialize() override;
++    bool hasCapability(Capability cap) const override;
++
++    QPlatformWindow *createPlatformWindow(QWindow *window) const override;
++    QPlatformBackingStore *createPlatformBackingStore(QWindow *window) const override;
++    QAbstractEventDispatcher *createEventDispatcher() const override;
++    QPlatformFontDatabase *fontDatabase() const override;
++
++    QStringList themeNames() const override;
++
++    QHorizonCompositor *compositor() const { return m_compositor.get(); }
++    QHorizonScreen *screen() const { return m_screen; }
++
++private:
++    QHorizonScreen *m_screen = nullptr;
++    std::unique_ptr<QHorizonCompositor> m_compositor;
++    std::unique_ptr<QHorizonInput> m_input;
++    mutable std::unique_ptr<QHorizonFontDatabase> m_fontDatabase;
++};
++
++QT_END_NAMESPACE
++
++#endif

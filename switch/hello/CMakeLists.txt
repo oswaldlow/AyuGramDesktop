@@ -1,0 +1,22 @@
+# Stage 1 of AyuGram Desktop for the Switch: a Qt Widgets window on the
+# console, to prove Qt (and the horizon platform plugin) works there before
+# building AyuGram Desktop itself on it.
+cmake_minimum_required(VERSION 3.22)
+project(qt_nx_test VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
+
+qt_add_executable(qt_nx_test main.cpp)
+target_link_libraries(qt_nx_test PRIVATE Qt6::Widgets)
+qt_import_plugins(qt_nx_test INCLUDE Qt6::QHorizonIntegrationPlugin)
+
+nx_generate_nacp(qt_nx_test.nacp
+    NAME "Qt NX Test"
+    AUTHOR "AyuGram Desktop NX"
+    VERSION ${PROJECT_VERSION})
+nx_create_nro(qt_nx_test
+    NACP qt_nx_test.nacp
+    ICON ${CMAKE_CURRENT_SOURCE_DIR}/icon.jpg)
