@@ -129,7 +129,8 @@ jobs:
           apt-get install -y -qq cmake ninja-build python3 python3-pip git curl patch perl \
             g++ pkg-config libssl-dev libglib2.0-dev libxxhash-dev zlib1g-dev \
             libgl1-mesa-dev libegl1-mesa-dev libfontconfig1-dev libfreetype-dev libxkbcommon-dev \
-            libvulkan-dev libdbus-1-dev libboost-dev >/dev/null
+            libvulkan-dev libdbus-1-dev libboost-dev libfmt-dev \
+            gobject-introspection libgirepository1.0-dev >/dev/null
           python3 -m pip install --quiet --break-system-packages aqtinstall || python3 -m pip install --quiet aqtinstall
           python3 -m aqt install-qt linux desktop 6.11.2 linux_gcc_64 -O /opt/qt-host > /dev/null
           echo "QT_HOST=/opt/qt-host/6.11.2/gcc_64" >> "$GITHUB_ENV"
