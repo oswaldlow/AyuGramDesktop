@@ -3,7 +3,9 @@
 // Everything AyuGram Desktop needs from the platform, in small: a full-screen
 // widget window, CJK text in the console's system fonts, touch (taps on
 // buttons, drag-scrolling a long list), the controller as keys, a text field
-// and a dialog on top. Qt's messages go to sdmc:/switch/qt-nx-test.log.
+// and a dialog on top. Qt's messages are appended to
+// sdmc:/switch/qt-nx-test.log, one block per run, so a run that ends badly
+// can be read after the next one.
 
 #include <QtWidgets>
 
@@ -26,12 +28,29 @@ void logMessage(QtMsgType type, const QMessageLogContext &, const QString &messa
 
 } // namespace
 
+int run(int argc, char *argv[]);
+
 int main(int argc, char *argv[])
 {
-    g_log = std::fopen("sdmc:/switch/qt-nx-test.log", "w");
+    g_log = std::fopen("sdmc:/switch/qt-nx-test.log", "a");
     qInstallMessageHandler(logMessage);
-    qInfo("starting");
+    qInfo("==== starting");
 
+    // QApplication lives and dies inside run(), so everything Qt says while
+    // shutting down still reaches an open log.
+    const int rc = run(argc, argv);
+
+    qInfo("==== exit %d", rc);
+    qInstallMessageHandler(nullptr);
+    if (g_log) {
+        std::fclose(g_log);
+        g_log = nullptr;
+    }
+    return rc;
+}
+
+int run(int argc, char *argv[])
+{
     QApplication app(argc, argv);
     qInfo("QApplication up, platform %s, font %s", qPrintable(QGuiApplication::platformName()),
           qPrintable(QApplication::font().family()));
@@ -89,8 +108,6 @@ int main(int argc, char *argv[])
     qInfo("window shown %dx%d", window.width(), window.height());
 
     const int rc = app.exec();
-    qInfo("exit %d", rc);
-    if (g_log)
-        std::fclose(g_log);
+    qInfo("event loop done, shutting down");
     return rc;
 }

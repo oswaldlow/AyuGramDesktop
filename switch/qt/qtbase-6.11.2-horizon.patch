@@ -557,10 +557,10 @@ index 00000000..ce850481
 +#include "main.moc"
 diff --git a/src/plugins/platforms/horizon/qhorizoncompositor.cpp b/src/plugins/platforms/horizon/qhorizoncompositor.cpp
 new file mode 100644
-index 00000000..c9543d6f
+index 00000000..0ae1a35f
 --- /dev/null
 +++ b/src/plugins/platforms/horizon/qhorizoncompositor.cpp
-@@ -0,0 +1,135 @@
+@@ -0,0 +1,144 @@
 +// Copyright (C) 2026 AyuGram Desktop NX contributors
 +// SPDX-License-Identifier: LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
 +
@@ -576,8 +576,17 @@ index 00000000..c9543d6f
 +
 +QHorizonCompositor::~QHorizonCompositor()
 +{
-+    if (m_open)
-+        framebufferClose(&m_fb);
++    close();
++}
++
++void QHorizonCompositor::close()
++{
++    if (!m_open)
++        return;
++    m_open = false;
++    m_stack.clear();
++    m_stores.clear();
++    framebufferClose(&m_fb);
 +}
 +
 +bool QHorizonCompositor::open()
@@ -698,10 +707,10 @@ index 00000000..c9543d6f
 +QT_END_NAMESPACE
 diff --git a/src/plugins/platforms/horizon/qhorizoncompositor.h b/src/plugins/platforms/horizon/qhorizoncompositor.h
 new file mode 100644
-index 00000000..34ee77c5
+index 00000000..f467a883
 --- /dev/null
 +++ b/src/plugins/platforms/horizon/qhorizoncompositor.h
-@@ -0,0 +1,55 @@
+@@ -0,0 +1,59 @@
 +// Copyright (C) 2026 AyuGram Desktop NX contributors
 +// SPDX-License-Identifier: LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
 +
@@ -729,6 +738,10 @@ index 00000000..34ee77c5
 +    ~QHorizonCompositor();
 +
 +    bool open();
++    // Gives the framebuffer back to the display and the GPU. It must happen
++    // before the process exits: memory left mapped to the GPU is unusable
++    // for the next homebrew hbloader runs in the same process.
++    void close();
 +
 +    void show(QHorizonWindow *window);
 +    void hide(QHorizonWindow *window);
@@ -1135,10 +1148,10 @@ index 00000000..f22d2c45
 +#endif
 diff --git a/src/plugins/platforms/horizon/qhorizonintegration.cpp b/src/plugins/platforms/horizon/qhorizonintegration.cpp
 new file mode 100644
-index 00000000..5a9e245e
+index 00000000..42351bc2
 --- /dev/null
 +++ b/src/plugins/platforms/horizon/qhorizonintegration.cpp
-@@ -0,0 +1,232 @@
+@@ -0,0 +1,253 @@
 +// Copyright (C) 2026 AyuGram Desktop NX contributors
 +// SPDX-License-Identifier: LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
 +
@@ -1153,6 +1166,8 @@ index 00000000..5a9e245e
 +#include <qpa/qwindowsysteminterface.h>
 +
 +#include <switch.h>
++
++#include <cstdlib>
 +
 +QT_BEGIN_NAMESPACE
 +
@@ -1311,6 +1326,15 @@ index 00000000..5a9e245e
 +    g_instance = nullptr;
 +}
 +
++void QHorizonIntegration::destroy()
++{
++    qInfo("horizon: shutting down");
++    m_input.reset();
++    if (m_compositor)
++        m_compositor->close();
++    QPlatformIntegration::destroy();
++}
++
 +QHorizonIntegration *QHorizonIntegration::instance()
 +{
 +    return g_instance;
@@ -1322,6 +1346,16 @@ index 00000000..5a9e245e
 +
 +    m_compositor = std::make_unique<QHorizonCompositor>();
 +    m_compositor->open();
++    // If the app exits without destroying QGuiApplication (exit(), a
++    // fatal error), the framebuffer still has to go back.
++    static bool registered = false;
++    if (!registered) {
++        registered = true;
++        std::atexit([] {
++            if (g_instance && g_instance->compositor())
++                g_instance->compositor()->close();
++        });
++    }
 +
 +    m_screen = new QHorizonScreen;
 +    QWindowSystemInterface::handleScreenAdded(m_screen, true);
@@ -1373,10 +1407,10 @@ index 00000000..5a9e245e
 +QT_END_NAMESPACE
 diff --git a/src/plugins/platforms/horizon/qhorizonintegration.h b/src/plugins/platforms/horizon/qhorizonintegration.h
 new file mode 100644
-index 00000000..9c66feff
+index 00000000..ebfecd08
 --- /dev/null
 +++ b/src/plugins/platforms/horizon/qhorizonintegration.h
-@@ -0,0 +1,109 @@
+@@ -0,0 +1,110 @@
 +// Copyright (C) 2026 AyuGram Desktop NX contributors
 +// SPDX-License-Identifier: LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
 +
@@ -1464,6 +1498,7 @@ index 00000000..9c66feff
 +    static QHorizonIntegration *instance();
 +
 +    void initialize() override;
++    void destroy() override;
 +    bool hasCapability(Capability cap) const override;
 +
 +    QPlatformWindow *createPlatformWindow(QWindow *window) const override;
