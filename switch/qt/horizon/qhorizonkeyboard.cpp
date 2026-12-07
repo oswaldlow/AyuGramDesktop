@@ -76,6 +76,71 @@ const RowKey kSymbols[4][12] = {
       { "^", "^", C, 1 }, { HIDE_LABEL, nullptr, HIDE, 1.5 }, { nullptr, nullptr, 0, 0 } },
 };
 
+void drawBackspaceIcon(QPainter &p, const QRectF &key)
+{
+    const QPointF c = key.center();
+    const qreal w = 40, h = 26;
+    QPainterPath body;
+    body.moveTo(c.x() - w / 2, c.y());
+    body.lineTo(c.x() - w / 2 + 12, c.y() - h / 2);
+    body.lineTo(c.x() + w / 2, c.y() - h / 2);
+    body.lineTo(c.x() + w / 2, c.y() + h / 2);
+    body.lineTo(c.x() - w / 2 + 12, c.y() + h / 2);
+    body.closeSubpath();
+    p.setPen(QPen(kText, 2.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setBrush(Qt::NoBrush);
+    p.drawPath(body);
+    const QPointF x(c.x() + 5, c.y());
+    p.drawLine(x + QPointF(-6, -6), x + QPointF(6, 6));
+    p.drawLine(x + QPointF(-6, 6), x + QPointF(6, -6));
+}
+
+void drawEnterIcon(QPainter &p, const QRectF &key)
+{
+    const QPointF c = key.center();
+    p.setPen(QPen(kText, 3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setBrush(Qt::NoBrush);
+    QPainterPath path;
+    path.moveTo(c.x() + 16, c.y() - 14);
+    path.lineTo(c.x() + 16, c.y() + 6);
+    path.lineTo(c.x() - 16, c.y() + 6);
+    p.drawPath(path);
+    QPainterPath head;
+    head.moveTo(c.x() - 8, c.y() - 2);
+    head.lineTo(c.x() - 16, c.y() + 6);
+    head.lineTo(c.x() - 8, c.y() + 14);
+    p.drawPath(head);
+}
+
+void drawShiftIcon(QPainter &p, const QRectF &key, bool filled)
+{
+    const QPointF c = key.center();
+    QPainterPath arrow;
+    arrow.moveTo(c.x(), c.y() - 16);
+    arrow.lineTo(c.x() + 16, c.y());
+    arrow.lineTo(c.x() + 7, c.y());
+    arrow.lineTo(c.x() + 7, c.y() + 14);
+    arrow.lineTo(c.x() - 7, c.y() + 14);
+    arrow.lineTo(c.x() - 7, c.y());
+    arrow.lineTo(c.x() - 16, c.y());
+    arrow.closeSubpath();
+    p.setPen(QPen(kText, 2.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setBrush(filled ? QBrush(kText) : QBrush(Qt::NoBrush));
+    p.drawPath(arrow);
+}
+
+void drawHideIcon(QPainter &p, const QRectF &key)
+{
+    const QPointF c = key.center();
+    p.setPen(QPen(kText, 3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setBrush(Qt::NoBrush);
+    QPainterPath chevron;
+    chevron.moveTo(c.x() - 14, c.y() - 6);
+    chevron.lineTo(c.x(), c.y() + 8);
+    chevron.lineTo(c.x() + 14, c.y() - 6);
+    p.drawPath(chevron);
+}
+
 QFont keyFont(int pixelSize)
 {
     QFont font;
@@ -231,6 +296,22 @@ void QHorizonKeyboard::paintEvent(QPaintEvent *)
         }
         if (key.kind == KeyKind::Enter && m_ime.composing())
             label = QStringLiteral("abc");
+        if (key.kind == KeyKind::Backspace) {
+            drawBackspaceIcon(p, key.rect);
+            continue;
+        }
+        if (key.kind == KeyKind::Enter && !m_ime.composing()) {
+            drawEnterIcon(p, key.rect);
+            continue;
+        }
+        if (key.kind == KeyKind::Shift) {
+            drawShiftIcon(p, key.rect, m_shift || m_capsLock);
+            continue;
+        }
+        if (key.kind == KeyKind::Hide) {
+            drawHideIcon(p, key.rect);
+            continue;
+        }
         p.setPen(kText);
         p.setFont(keyFont(key.kind == KeyKind::Char ? 30 : 24));
         p.drawText(key.rect, Qt::AlignCenter, label);
@@ -474,6 +555,12 @@ bool QHorizonKeyboard::handleButton(int qtKey)
     case Qt::Key_Menu: { // +: Enter
         Key k;
         k.kind = KeyKind::Enter;
+        press(k);
+        break;
+    }
+    case Qt::Key_Tab: { // ZR: Shift
+        Key k;
+        k.kind = KeyKind::Shift;
         press(k);
         break;
     }
