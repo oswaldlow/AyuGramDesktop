@@ -1,0 +1,13 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 54fb9b2..ddd260e 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -28,7 +28,7 @@ if (APPLE)
+ endif()
+ 
+ set(use_cld3 0)
+-if (LINUX OR DESKTOP_APP_USE_CLD3)
++if ((LINUX AND NOT HORIZON) OR DESKTOP_APP_USE_CLD3)
+     set(use_cld3 1)
+ endif()
+ 

@@ -19,7 +19,17 @@ add_subdirectory(lib_qr)
 add_subdirectory(lib_translate)
 add_subdirectory(lib_webrtc)
 add_subdirectory(lib_webview)
-add_subdirectory(codegen)
+if (HORIZON)
+    # Cross build: the code generators were built for the build machine by a
+    # host pass (cmake/horizon.cmake) and run from there.
+    foreach (tool codegen_emoji codegen_lang codegen_style)
+        add_executable(${tool} IMPORTED GLOBAL)
+        set_target_properties(${tool} PROPERTIES
+            IMPORTED_LOCATION ${DESKTOP_APP_HOST_CODEGEN_DIR}/${tool})
+    endforeach()
+else()
+    add_subdirectory(codegen)
+endif()
 
 # AyuGram filters
 add_subdirectory(lib_icu)

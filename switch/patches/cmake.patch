@@ -1,0 +1,143 @@
+diff --git a/external/CMakeLists.txt b/external/CMakeLists.txt
+index 27691c2..ae2cceb 100644
+--- a/external/CMakeLists.txt
++++ b/external/CMakeLists.txt
+@@ -5,7 +5,12 @@
+ # https://github.com/desktop-app/legal/blob/master/LEGAL
+ 
+ macro(add_checked_subdirectory name)
+-    if (NOT DEFINED desktop_app_skip_libs
++    if (${name} IN_LIST horizon_stub_libs)
++        # Nintendo Switch: no build of this library, see cmake/horizon.cmake.
++        add_library(external_${name} INTERFACE IMPORTED GLOBAL)
++        add_library(desktop-app::external_${name} ALIAS external_${name})
++    elseif (${name} IN_LIST horizon_skip_libs)
++    elseif (NOT DEFINED desktop_app_skip_libs
+         OR NOT ${name} IN_LIST desktop_app_skip_libs)
+         add_subdirectory(${name})
+     endif()
+diff --git a/horizon.cmake b/horizon.cmake
+new file mode 100644
+index 0000000..64d76f8
+--- /dev/null
++++ b/horizon.cmake
+@@ -0,0 +1,71 @@
++# Nintendo Switch (Horizon OS) homebrew build of AyuGram Desktop.
++#
++# The Switch is built as a "Linux" target (LINUX=1, so the POSIX code paths
++# are used) with HORIZON=1 on top. Linux platform sources that depend on
++# GLib, D-Bus, X11 or Wayland are replaced by files from
++# switch/overrides/<same path>, see nice_target_sources.cmake.
++#
++# The code generators (codegen_style, codegen_emoji, codegen_lang) run on the
++# build machine: a first configure of this project with
++# -DDESKTOP_APP_HOST_CODEGEN=ON, for the host, builds just them; the Switch
++# build then takes them from DESKTOP_APP_HOST_CODEGEN_DIR.
++
++set(HORIZON 0)
++set(horizon_stub_libs "")
++set(horizon_skip_libs "")
++
++get_filename_component(horizon_overrides_loc "${CMAKE_CURRENT_LIST_DIR}/../switch/overrides" REALPATH)
++get_filename_component(horizon_repo_loc "${CMAKE_CURRENT_LIST_DIR}/.." REALPATH)
++
++if (DESKTOP_APP_HOST_CODEGEN)
++    # Host pass: only what lib_base and the code generators need is real.
++    set(CRL_FORCE_QT ON)
++    set(DESKTOP_APP_DISABLE_CRASH_REPORTS ON CACHE BOOL "" FORCE)
++    set(DESKTOP_APP_DISABLE_AUTOUPDATE ON CACHE BOOL "" FORCE)
++    set(DESKTOP_APP_USE_PANGO OFF CACHE BOOL "" FORCE)
++    set(horizon_skip_libs dispatch)
++    set(horizon_stub_libs
++        ada angle auto_updates boost cld3 cmark_gfm crash_reports ffmpeg
++        hunspell iconv jpeg lz4 microtex minizip openal openh264 opus pango
++        qr_code_generator rnnoise tde2e tlottie ton vpx webrtc
++    )
++    return()
++endif()
++
++if (NOT CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
++    return()
++endif()
++
++set(HORIZON 1)
++
++set(DESKTOP_APP_DISABLE_CRASH_REPORTS ON CACHE BOOL "" FORCE)
++set(DESKTOP_APP_DISABLE_AUTOUPDATE ON CACHE BOOL "" FORCE)
++set(DESKTOP_APP_USE_PANGO OFF CACHE BOOL "" FORCE)
++set(DESKTOP_APP_USE_PACKAGED ON CACHE BOOL "" FORCE)
++set(DESKTOP_APP_USE_PACKAGED_FONTS OFF CACHE BOOL "" FORCE)
++set(DESKTOP_APP_DISABLE_QT_PLUGINS ON CACHE BOOL "" FORCE)
++
++# crl runs its tasks on QThreadPool (no libdispatch on Horizon).
++set(CRL_FORCE_QT ON)
++
++# Libraries with no Switch build (yet). Each still gets an empty target, so
++# the projects that name them configure; their users are stubbed in the
++# overrides.
++#   glib, pango: Linux desktop integration
++#   webrtc, rnnoise, openh264: voice and video calls (not in the first version)
++#   cld3: language detection (needs protobuf)
++#   boost: Boost.Regex, unused here
++set(horizon_skip_libs dispatch)
++set(horizon_stub_libs
++    angle
++    boost
++    cld3
++    crash_reports
++    glib
++    openh264
++    pango
++    rnnoise
++    webrtc
++)
++
++add_compile_definitions(DESKTOP_APP_HORIZON)
+diff --git a/init_target.cmake b/init_target.cmake
+index 1b56182..aea4d98 100644
+--- a/init_target.cmake
++++ b/init_target.cmake
+@@ -32,7 +32,12 @@ function(init_target target_name) # init_target(my_target [cxx_std_..] folder_na
+             if (QT_VERSION VERSION_GREATER_EQUAL 6.2)
+                 cmake_language(EVAL CODE "cmake_language(DEFER CALL qt_finalize_target ${target_name})")
+             endif()
+-            if (LINUX)
++            if (HORIZON)
++                qt_import_plugins(${target_name}
++                INCLUDE
++                    Qt::QHorizonIntegrationPlugin
++                )
++            elseif (LINUX)
+                 qt_import_plugins(${target_name}
+                 INCLUDE
+                     Qt::QGtk3ThemePlugin
+diff --git a/nice_target_sources.cmake b/nice_target_sources.cmake
+index aa24595..e00c4f7 100644
+--- a/nice_target_sources.cmake
++++ b/nice_target_sources.cmake
+@@ -17,6 +17,12 @@ function(nice_target_sources target_name src_loc)
+             set(writing_now ${entry})
+         else()
+             set(full_name ${src_loc}/${entry})
++            if (HORIZON)
++                file(RELATIVE_PATH horizon_rel ${horizon_repo_loc} ${full_name})
++                if (EXISTS ${horizon_overrides_loc}/${horizon_rel})
++                    set(full_name ${horizon_overrides_loc}/${horizon_rel})
++                endif()
++            endif()
+             if (${entry} MATCHES "(^|/)win/" OR ${entry} MATCHES "(^|/)winrc/" OR ${entry} MATCHES "(^|/)windows/" OR ${entry} MATCHES "[_\\/]win\\.")
+                 list(APPEND not_mac_sources ${full_name})
+                 list(APPEND not_linux_sources ${full_name})
+diff --git a/variables.cmake b/variables.cmake
+index d1f5ec8..d674c7f 100644
+--- a/variables.cmake
++++ b/variables.cmake
+@@ -41,7 +41,7 @@ option(DESKTOP_APP_USE_HUNSPELL_ONLY "Disable system spellchecker and use bundle
+ option(DESKTOP_APP_ASAN "Enable address sanitizer" OFF)
+ cmake_dependent_option(DESKTOP_APP_ENABLE_LTO "Enable Link Time Optimization (slow builds, use for releases)." OFF DESKTOP_APP_SPECIAL_TARGET OFF)
+ cmake_dependent_option(DESKTOP_APP_USE_ENCHANT "Use Enchant instead of bundled Hunspell." OFF LINUX OFF)
+-cmake_dependent_option(DESKTOP_APP_USE_CLD3 "Disable system text language recognition and use bundled cld3 only." OFF APPLE ON)
++cmake_dependent_option(DESKTOP_APP_USE_CLD3 "Disable system text language recognition and use bundled cld3 only." OFF "APPLE OR HORIZON" ON)
+ option(DESKTOP_APP_USE_PANGO "Render text via Pango instead of private Qt API" ${LINUX})
+ 
+ if (APPLE)

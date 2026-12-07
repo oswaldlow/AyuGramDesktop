@@ -46,6 +46,8 @@ cmake_switch() {
         -DCMAKE_PREFIX_PATH="$DEPS_PREFIX" \
         -DCMAKE_FIND_ROOT_PATH="$DEPS_PREFIX;/opt/devkitpro/portlibs/switch" \
         -DBUILD_SHARED_LIBS=OFF \
+        -DCMAKE_C_STANDARD_INCLUDE_DIRECTORIES="$HERE/include" \
+        -DCMAKE_CXX_STANDARD_INCLUDE_DIRECTORIES="$HERE/include" \
         "$@" > "$build.configure.log" 2>&1 \
         || { tail -60 "$build.configure.log"; exit 1; }
     cmake --build "$build" --parallel "$JOBS" -- -k 0 > "$build.build.log" 2>&1 \
@@ -74,6 +76,11 @@ if [ ! -f "$DEPS_PREFIX/lib/cmake/tde2e/tde2eConfig.cmake" ]; then
     if [ -f "$HERE/td-horizon.patch" ]; then
         git -C "$WORK/td" apply "$HERE/td-horizon.patch"
     fi
+    echo "   generating sources on the build machine"
+    env -u CC -u CXX cmake -S "$WORK/td" -B "$WORK/td-host" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+        > "$WORK/td-host.configure.log" 2>&1 || { tail -40 "$WORK/td-host.configure.log"; exit 1; }
+    cmake --build "$WORK/td-host" --target prepare_cross_compiling --parallel "$JOBS" \
+        > "$WORK/td-host.build.log" 2>&1 || { grep -E "error" "$WORK/td-host.build.log" | head -40; tail -40 "$WORK/td-host.build.log"; exit 1; }
     cmake_switch "$WORK/td" "$WORK/td-build" -DTD_E2E_ONLY=ON \
         -DOPENSSL_ROOT_DIR="$DEPS_PREFIX" -DOPENSSL_USE_STATIC_LIBS=ON \
         -DZLIB_LIBRARY=/opt/devkitpro/portlibs/switch/lib/libz.a \
