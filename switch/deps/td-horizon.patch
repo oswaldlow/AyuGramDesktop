@@ -48,3 +48,62 @@ diff --git a/tdutils/td/utils/port/platform.h b/tdutils/td/utils/port/platform.h
  #elif defined(__sun)
    #define TD_SOLARIS 1
    // TD_ILLUMOS can be already defined by CMake
+diff --git a/tdutils/td/utils/port/signals.cpp b/tdutils/td/utils/port/signals.cpp
+--- a/tdutils/td/utils/port/signals.cpp
++++ b/tdutils/td/utils/port/signals.cpp
+@@ -28,6 +28,50 @@
+ #include <cstring>
+ #include <ctime>
+ #include <limits>
++
++#if TD_HORIZON
++#include <cstdio>
++
++// Nintendo Switch: there are no POSIX signals. Handlers are accepted and never
++// called; the signal-safe writers go to stderr.
++namespace td {
++
++Status setup_signals_alt_stack() {
++  return Status::OK();
++}
++
++Status set_signal_handler(SignalType type, void (*func)(int sig)) {
++  return Status::OK();
++}
++
++Status set_extended_signal_handler(SignalType type, void (*func)(int sig, void *addr)) {
++  return Status::OK();
++}
++
++Status set_real_time_signal_handler(int real_time_signal_number, void (*func)(int)) {
++  return Status::OK();
++}
++
++Status ignore_signal(SignalType type) {
++  return Status::OK();
++}
++
++void signal_safe_write(Slice data, bool add_header) {
++  std::fwrite(data.data(), 1, data.size(), stderr);
++}
++
++void signal_safe_write_signal_number(int sig, bool add_header) {
++}
++
++void signal_safe_write_pointer(void *p, bool add_header) {
++}
++
++Status set_default_failure_signal_handler() {
++  return Status::OK();
++}
++
++}  // namespace td
++#else
+ 
+ namespace td {
+ 
+@@ -342,3 +386,4 @@
+ }
+ 
+ }  // namespace td
++#endif  // TD_HORIZON
