@@ -133,10 +133,16 @@ build_libvpx() {
     echo "== libvpx 1.15.2"
     rm -rf "$WORK/libvpx" "$WORK/libvpx-build"
     git clone -q -b v1.15.2 --depth 1 https://chromium.googlesource.com/webm/libvpx "$WORK/libvpx"
+    # vpx_thread.c has a static sync() that clashes with newlib's unistd.h
+    # one: rename libvpx's own (its definition, call and table entry).
+    sed -i -e 's/^static int sync(/static int vpx_worker_sync(/' \
+        -e 's/ok = sync(worker)/ok = vpx_worker_sync(worker)/' \
+        -e 's/reset,   sync,/reset,   vpx_worker_sync,/' \
+        "$WORK/libvpx/vpx_util/vpx_thread.c"
     mkdir -p "$WORK/libvpx-build"
     cd "$WORK/libvpx-build"
     CROSS=aarch64-none-elf- \
-    CFLAGS="$ARCH -O2 -I/opt/devkitpro/libnx/include -I$HERE/include -Dsync=vpx_newlib_sync" \
+    CFLAGS="$ARCH -O2 -I/opt/devkitpro/libnx/include -I$HERE/include" \
     CXXFLAGS="$ARCH -O2 -I/opt/devkitpro/libnx/include -I$HERE/include" \
     "$WORK/libvpx/configure" --target=generic-gnu --prefix="$DEPS_PREFIX" \
         --enable-static --disable-shared --disable-examples --disable-tools \
