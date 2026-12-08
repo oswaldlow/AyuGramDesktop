@@ -127,6 +127,30 @@ if [ ! -f "$DEPS_PREFIX/lib/libopenh264.a" ]; then
     soft OpenH264 build_openh264
 fi
 
+# ── libvpx (VP8/VP9 for video calls; portlibs has 1.8, WebRTC needs 1.10+) ─
+build_libvpx() {
+    set -euo pipefail
+    echo "== libvpx 1.15.2"
+    rm -rf "$WORK/libvpx" "$WORK/libvpx-build"
+    git clone -q -b v1.15.2 --depth 1 https://chromium.googlesource.com/webm/libvpx "$WORK/libvpx"
+    mkdir -p "$WORK/libvpx-build"
+    cd "$WORK/libvpx-build"
+    CROSS=aarch64-none-elf- \
+    CFLAGS="$ARCH -O2 -I/opt/devkitpro/libnx/include -I$HERE/include" \
+    CXXFLAGS="$ARCH -O2 -I/opt/devkitpro/libnx/include -I$HERE/include" \
+    "$WORK/libvpx/configure" --target=generic-gnu --prefix="$DEPS_PREFIX" \
+        --enable-static --disable-shared --disable-examples --disable-tools \
+        --disable-docs --disable-unit-tests --enable-vp8 --enable-vp9 \
+        --disable-webm-io --disable-libyuv > configure.log 2>&1 \
+        || { tail -40 configure.log; return 1; }
+    make -j"$JOBS" > build.log 2>&1 \
+        || { grep -E "error|undefined" build.log | sort -u | head -80; tail -20 build.log; return 1; }
+    make install > /dev/null
+}
+if [ ! -f "$DEPS_PREFIX/lib/libvpx.a" ]; then
+    soft libvpx build_libvpx
+fi
+
 # ── tg_owt (Telegram's WebRTC; same commit as the official Linux build) ────
 OWT_COMMIT=5c5c71258777d0196dbb3a09cc37d2f56ead28ab
 build_tg_owt() {
