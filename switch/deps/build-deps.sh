@@ -157,6 +157,36 @@ if [ ! -f "$DEPS_PREFIX/lib/libvpx.a" ]; then
     soft libvpx build_libvpx
 fi
 
+# ── rnnoise (noise suppression in calls) ─────────────────────────────────
+build_rnnoise() {
+    set -euo pipefail
+    echo "== rnnoise 0.1.1"
+    rm -rf "$WORK/rnnoise"
+    git clone -q -b v0.1.1 --depth 1 https://github.com/xiph/rnnoise.git "$WORK/rnnoise"
+    cd "$WORK/rnnoise"
+    for f in celt_lpc denoise kiss_fft pitch rnn rnn_data rnn_reader; do
+        aarch64-none-elf-gcc $ARCH -O2 -Iinclude -c "src/$f.c" -o "src/$f.o"
+    done
+    mkdir -p "$DEPS_PREFIX/lib/pkgconfig" "$DEPS_PREFIX/include"
+    rm -f "$DEPS_PREFIX/lib/librnnoise.a"
+    aarch64-none-elf-ar rcs "$DEPS_PREFIX/lib/librnnoise.a" src/*.o
+    cp include/rnnoise.h "$DEPS_PREFIX/include/"
+    cat > "$DEPS_PREFIX/lib/pkgconfig/rnnoise.pc" <<PC
+prefix=$DEPS_PREFIX
+libdir=\${prefix}/lib
+includedir=\${prefix}/include
+
+Name: rnnoise
+Description: RNN-based noise suppression
+Version: 0.1.1
+Libs: -L\${libdir} -lrnnoise -lm
+Cflags: -I\${includedir}
+PC
+}
+if [ ! -f "$DEPS_PREFIX/lib/librnnoise.a" ]; then
+    soft rnnoise build_rnnoise
+fi
+
 # ── tg_owt (Telegram's WebRTC; same commit as the official Linux build) ────
 OWT_COMMIT=5c5c71258777d0196dbb3a09cc37d2f56ead28ab
 build_tg_owt() {

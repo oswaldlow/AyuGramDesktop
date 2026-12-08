@@ -55,10 +55,10 @@ index ca50ae2..646caf6 100644
          util/kshell.cpp
 diff --git a/horizon.cmake b/horizon.cmake
 new file mode 100644
-index 0000000..f4a6810
+index 0000000..6cf1a51
 --- /dev/null
 +++ b/horizon.cmake
-@@ -0,0 +1,85 @@
+@@ -0,0 +1,86 @@
 +# Nintendo Switch (Horizon OS) homebrew build of AyuGram Desktop.
 +#
 +# The Switch is built as a "Linux" target (LINUX=1, so the POSIX code paths
@@ -115,8 +115,9 @@ index 0000000..f4a6810
 +# the projects that name them configure; their users are stubbed in the
 +# overrides.
 +#   glib, pango: Linux desktop integration
-+#   webrtc: until tg_owt builds for the Switch (switch/deps), see below
-+#   rnnoise, openh264: used through WebRTC only
++#   webrtc, rnnoise: until tg_owt builds for the Switch (switch/deps), see
++#   below
++#   openh264: linked through tg_owt
 +#   cld3: language detection (needs protobuf)
 +set(horizon_skip_libs dispatch)
 +set(horizon_stub_libs
@@ -132,7 +133,7 @@ index 0000000..f4a6810
 +
 +find_package(tg_owt QUIET CONFIG)
 +if (tg_owt_FOUND)
-+    list(REMOVE_ITEM horizon_stub_libs webrtc)
++    list(REMOVE_ITEM horizon_stub_libs webrtc rnnoise)
 +else()
 +    message(STATUS "Horizon: tg_owt not built yet, calls will not link")
 +endif()

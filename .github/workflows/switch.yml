@@ -169,7 +169,13 @@ jobs:
 
       - name: Configure AyuGram Desktop for the Switch
         run: |
+          # devkitPro's aarch64-none-elf-pkg-config searches portlibs only;
+          # the plain one with this LIBDIR also sees /opt/switch-deps.
+          export PKG_CONFIG_PATH=""
+          export PKG_CONFIG_SYSROOT_DIR=""
+          export PKG_CONFIG_LIBDIR="/opt/switch-deps/lib/pkgconfig:/opt/devkitpro/portlibs/switch/lib/pkgconfig"
           cmake -S . -B build-nx -G Ninja \
+            -DPKG_CONFIG_EXECUTABLE="$(command -v pkg-config)" \
             -DCMAKE_TOOLCHAIN_FILE=/opt/devkitpro/cmake/Switch.cmake \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_PREFIX_PATH="/opt/qt-switch;/opt/switch-deps" \
