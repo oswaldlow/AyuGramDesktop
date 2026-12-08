@@ -92,6 +92,7 @@ if (HORIZON)
         ${CMAKE_SOURCE_DIR}/switch/app/horizon_local_socket.cpp
         ${CMAKE_SOURCE_DIR}/switch/app/horizon_local_socket.h
         ${CMAKE_SOURCE_DIR}/switch/app/horizon_file_watcher.h
+        ${CMAKE_SOURCE_DIR}/switch/app/horizon_app_init.cpp
     )
 endif()
 
@@ -2609,6 +2610,23 @@ if (CMAKE_GENERATOR STREQUAL Xcode)
     set(bundle_identifier_plist "$(PRODUCT_BUNDLE_IDENTIFIER)")
 else()
     set(bundle_identifier_plist ${bundle_identifier})
+endif()
+
+if (HORIZON)
+    # The homebrew package: AyuGram.nro, with the keyboard's dictionaries in
+    # romfs:/ime.
+    set(horizon_romfs ${CMAKE_CURRENT_BINARY_DIR}/romfs)
+    file(COPY ${CMAKE_SOURCE_DIR}/switch/ime-data/dict_pinyin.dat
+              ${CMAKE_SOURCE_DIR}/switch/ime-data/SKK-JISYO.L.utf8
+         DESTINATION ${horizon_romfs}/ime)
+    nx_generate_nacp(AyuGram.nacp
+        NAME "AyuGram"
+        AUTHOR "AyuGram Desktop NX"
+        VERSION ${desktop_app_version_string})
+    nx_create_nro(Telegram
+        NACP AyuGram.nacp
+        ROMFS ${horizon_romfs}
+        ICON ${CMAKE_SOURCE_DIR}/switch/app/icon.jpg)
 endif()
 
 set_target_properties(Telegram PROPERTIES

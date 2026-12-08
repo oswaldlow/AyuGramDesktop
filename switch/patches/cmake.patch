@@ -55,10 +55,10 @@ index ca50ae2..646caf6 100644
          util/kshell.cpp
 diff --git a/horizon.cmake b/horizon.cmake
 new file mode 100644
-index 0000000..6cf1a51
+index 0000000..60f2fb9
 --- /dev/null
 +++ b/horizon.cmake
-@@ -0,0 +1,86 @@
+@@ -0,0 +1,92 @@
 +# Nintendo Switch (Horizon OS) homebrew build of AyuGram Desktop.
 +#
 +# The Switch is built as a "Linux" target (LINUX=1, so the POSIX code paths
@@ -139,6 +139,12 @@ index 0000000..6cf1a51
 +endif()
 +
 +add_compile_definitions(DESKTOP_APP_HORIZON _GNU_SOURCE)
++
++# Libraries the console has no separate file for: dlopen() and friends are
++# stubs in switch/deps/include/dlfcn.h, so an empty libdl does for -ldl.
++set(horizon_libs_dir ${CMAKE_BINARY_DIR}/horizon-libs)
++file(WRITE ${horizon_libs_dir}/libdl.a "!<arch>\n")
++link_directories(${horizon_libs_dir})
 +# POSIX headers Horizon lacks (sys/uio.h, sys/mman.h, dlfcn.h, endian.h...)
 +# and stand-ins for desktop-only ones (ksandbox.h). Not SYSTEM: GCC searches
 +# every -I directory before any -isystem one, and these must come first.
