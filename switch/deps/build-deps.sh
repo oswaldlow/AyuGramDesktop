@@ -168,9 +168,11 @@ build_tg_owt() {
     git -C "$WORK/tg_owt" fetch -q --depth 1 origin "$OWT_COMMIT"
     git -C "$WORK/tg_owt" reset -q --hard FETCH_HEAD
     git -C "$WORK/tg_owt" submodule update -q --init --recursive --depth 1
-    if [ -f "$HERE/tg_owt-horizon.patch" ]; then
-        git -C "$WORK/tg_owt" apply "$HERE/tg_owt-horizon.patch"
-    fi
+    python3 "$HERE/tg_owt-horizon.py" "$WORK/tg_owt"
+    # tg_owt-horizon.h goes first into every source; the deps prefix has
+    # OpenSSL (the packaged-build lookup gives libsrtp no include path).
+    export CFLAGS="-include $HERE/tg_owt-horizon.h -I$DEPS_PREFIX/include"
+    export CXXFLAGS="$CFLAGS"
     # devkitPro's aarch64-none-elf-pkg-config resets the search path to
     # portlibs only; the plain one with an explicit LIBDIR sees both.
     export PKG_CONFIG_PATH=""
@@ -178,6 +180,7 @@ build_tg_owt() {
     export PKG_CONFIG_LIBDIR="$DEPS_PREFIX/lib/pkgconfig:/opt/devkitpro/portlibs/switch/lib/pkgconfig"
     cmake_switch "$WORK/tg_owt" "$WORK/tg_owt-build" \
         -DPKG_CONFIG_EXECUTABLE="$(command -v pkg-config)" \
+        -DTG_OWT_HORIZON_DIR="$HERE" \
         -DTG_OWT_USE_X11=OFF -DTG_OWT_USE_PIPEWIRE=OFF -DTG_OWT_BUILD_AUDIO_BACKENDS=OFF
 }
 if [ ! -f "$DEPS_PREFIX/lib/libtg_owt.a" ]; then
