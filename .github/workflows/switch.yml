@@ -116,7 +116,10 @@ jobs:
   ayugram:
     needs: qt-test
     runs-on: ubuntu-latest
-    container: devkitpro/devkita64:latest
+    container:
+      image: devkitpro/devkita64:latest
+      # For swapon: linking AyuGram.elf takes more than the runner's 16 GB.
+      options: --privileged
     steps:
       - uses: actions/checkout@v4
         with:
@@ -202,6 +205,10 @@ jobs:
         shell: bash
         run: |
           set +e
+          fallocate -l 16G /swapfile-nx && chmod 600 /swapfile-nx \
+            && mkswap /swapfile-nx >/dev/null && swapon /swapfile-nx \
+            || echo "::warning::no swap"
+          free -m
           export CCACHE_DIR="$PWD/.ccache" CCACHE_MAXSIZE=4G CCACHE_COMPRESS=1
           ccache -z
           # Memory and disk every minute: the runner was killed mid-build once.
