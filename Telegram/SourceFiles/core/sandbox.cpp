@@ -36,7 +36,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #endif // Q_OS_MAC
 
 #include <QtCore/QLockFile>
+#ifndef DESKTOP_APP_HORIZON
 #include <QtGui/QSessionManager>
+#endif // !DESKTOP_APP_HORIZON
 #include <QtGui/QScreen>
 #include <QtGui/qpa/qplatformscreen.h>
 
@@ -218,9 +220,11 @@ int Sandbox::start() {
 
 	// https://github.com/telegramdesktop/tdesktop/issues/948
 	// and https://github.com/telegramdesktop/tdesktop/issues/5022
+#ifndef DESKTOP_APP_HORIZON
 	connect(this, &QGuiApplication::saveStateRequest, [](auto &manager) {
 		manager.setRestartHint(QSessionManager::RestartNever);
 	});
+#endif // !DESKTOP_APP_HORIZON
 
 	LOG(("Connecting local socket to %1...").arg(_localServerName));
 	_localSocket.connectToServer(_localServerName);

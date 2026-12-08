@@ -35,6 +35,13 @@ private:
 public:
 	Sandbox(int &argc, char **argv);
 
+#ifdef DESKTOP_APP_HORIZON
+	// Qt for the Switch has no session manager.
+	[[nodiscard]] bool isSavingSession() const {
+		return false;
+	}
+#endif // DESKTOP_APP_HORIZON
+
 	Sandbox(const Sandbox &other) = delete;
 	Sandbox &operator=(const Sandbox &other) = delete;
 

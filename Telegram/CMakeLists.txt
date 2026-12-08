@@ -86,10 +86,12 @@ endif()
 set_target_properties(Telegram PROPERTIES AUTOMOC ON)
 
 if (HORIZON)
-    # Stand-ins for what Qt for the Switch is built without (local sockets).
+    # Stand-ins for what Qt for the Switch is built without (local sockets,
+    # file system watcher).
     target_sources(Telegram PRIVATE
         ${CMAKE_SOURCE_DIR}/switch/app/horizon_local_socket.cpp
         ${CMAKE_SOURCE_DIR}/switch/app/horizon_local_socket.h
+        ${CMAKE_SOURCE_DIR}/switch/app/horizon_file_watcher.h
     )
 endif()
 

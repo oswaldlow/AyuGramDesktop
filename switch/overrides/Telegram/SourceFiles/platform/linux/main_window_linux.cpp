@@ -47,6 +47,10 @@ namespace {
 
 using WorkMode = Core::Settings::WorkMode;
 
+// No taskbar on the Switch.
+void SkipTaskbar(QWindow *window, bool skip) {
+}
+
 void SendKeySequence(
 		Qt::Key key,
 		Qt::KeyboardModifiers modifiers = Qt::NoModifier) {

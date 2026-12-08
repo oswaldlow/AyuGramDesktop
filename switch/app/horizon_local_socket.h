@@ -104,6 +104,8 @@ public:
 	[[nodiscard]] QString errorString() const {
 		return QString();
 	}
+	void close() {
+	}
 
 Q_SIGNALS:
 	void newConnection();
