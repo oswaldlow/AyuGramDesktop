@@ -93,6 +93,7 @@ if (HORIZON)
         ${CMAKE_SOURCE_DIR}/switch/app/horizon_local_socket.h
         ${CMAKE_SOURCE_DIR}/switch/app/horizon_file_watcher.h
         ${CMAKE_SOURCE_DIR}/switch/app/horizon_app_init.cpp
+        ${CMAKE_SOURCE_DIR}/switch/app/horizon_posix.cpp
     )
 endif()
 

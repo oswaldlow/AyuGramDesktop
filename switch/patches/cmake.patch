@@ -55,10 +55,10 @@ index ca50ae2..646caf6 100644
          util/kshell.cpp
 diff --git a/horizon.cmake b/horizon.cmake
 new file mode 100644
-index 0000000..60f2fb9
+index 0000000..87e1342
 --- /dev/null
 +++ b/horizon.cmake
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,96 @@
 +# Nintendo Switch (Horizon OS) homebrew build of AyuGram Desktop.
 +#
 +# The Switch is built as a "Linux" target (LINUX=1, so the POSIX code paths
@@ -145,6 +145,10 @@ index 0000000..60f2fb9
 +set(horizon_libs_dir ${CMAKE_BINARY_DIR}/horizon-libs)
 +file(WRITE ${horizon_libs_dir}/libdl.a "!<arch>\n")
 +link_directories(${horizon_libs_dir})
++
++# Last on every link line, after the static libraries that need them:
++# portlibs' OpenAL plays through SDL2, which draws on EGL (unused here).
++string(APPEND CMAKE_CXX_STANDARD_LIBRARIES " -lSDL2 -lEGL -lglapi -ldrm_nouveau")
 +# POSIX headers Horizon lacks (sys/uio.h, sys/mman.h, dlfcn.h, endian.h...)
 +# and stand-ins for desktop-only ones (ksandbox.h). Not SYSTEM: GCC searches
 +# every -I directory before any -isystem one, and these must come first.

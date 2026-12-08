@@ -11,9 +11,11 @@ once the app has quit.
 
 // Only what is needed: the whole <switch.h> declares global names (Thread,
 // Mutex, Event...) that clash with the app.
+extern "C" {
 #include <switch/types.h>
 #include <switch/result.h>
 #include <switch/runtime/env.h>
+} // extern "C"
 
 namespace Platform {
 

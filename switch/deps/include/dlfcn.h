@@ -19,15 +19,21 @@ typedef struct {
     void *dli_saddr;
 } Dl_info;
 
+/* In C++ these have external linkage: a pointer to one (std::unique_ptr's
+ * custom_delete<dlclose>, say) must mean the same in every file. */
 #ifdef __cplusplus
+#define HORIZON_DL_INLINE inline
 extern "C" {
+#else
+#define HORIZON_DL_INLINE static inline
 #endif
-static inline void *dlopen(const char *file, int mode) { (void)file; (void)mode; return 0; }
-static inline void *dlsym(void *handle, const char *name) { (void)handle; (void)name; return 0; }
-static inline int dlclose(void *handle) { (void)handle; return 0; }
-static inline char *dlerror(void) { return (char *)"dynamic loading is not available on Horizon"; }
-static inline int dladdr(const void *addr, Dl_info *info) { (void)addr; (void)info; return 0; }
+HORIZON_DL_INLINE void *dlopen(const char *file, int mode) { (void)file; (void)mode; return 0; }
+HORIZON_DL_INLINE void *dlsym(void *handle, const char *name) { (void)handle; (void)name; return 0; }
+HORIZON_DL_INLINE int dlclose(void *handle) { (void)handle; return 0; }
+HORIZON_DL_INLINE char *dlerror(void) { return (char *)"dynamic loading is not available on Horizon"; }
+HORIZON_DL_INLINE int dladdr(const void *addr, Dl_info *info) { (void)addr; (void)info; return 0; }
 #ifdef __cplusplus
 }
 #endif
+#undef HORIZON_DL_INLINE
 #endif
