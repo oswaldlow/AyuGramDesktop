@@ -55,10 +55,10 @@ index ca50ae2..646caf6 100644
          util/kshell.cpp
 diff --git a/horizon.cmake b/horizon.cmake
 new file mode 100644
-index 0000000..be669af
+index 0000000..72c9485
 --- /dev/null
 +++ b/horizon.cmake
-@@ -0,0 +1,101 @@
+@@ -0,0 +1,102 @@
 +# Nintendo Switch (Horizon OS) homebrew build of AyuGram Desktop.
 +#
 +# The Switch is built as a "Linux" target (LINUX=1, so the POSIX code paths
@@ -147,8 +147,9 @@ index 0000000..be669af
 +link_directories(${horizon_libs_dir})
 +
 +# Last on every link line, after the static libraries that need them:
-+# portlibs' OpenAL plays through SDL2, which draws on EGL (unused here).
-+string(APPEND CMAKE_CXX_STANDARD_LIBRARIES " -lSDL2 -lEGL -lglapi -ldrm_nouveau")
++# portlibs' OpenAL plays through SDL2, which draws on EGL (unused here);
++# libnx again after them, and after the Qt plugin, which all call into it.
++string(APPEND CMAKE_CXX_STANDARD_LIBRARIES " -lSDL2 -lEGL -lglapi -ldrm_nouveau -lnx")
 +
 +# The linker holds all of AyuGram in memory: no debug info in the .elf, and
 +# ld's slower, smaller bookkeeping.
