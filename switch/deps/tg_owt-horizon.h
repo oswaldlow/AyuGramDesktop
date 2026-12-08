@@ -9,6 +9,17 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 
+/* newlib's <limits.h> hides these in strict C++ modes. */
+#ifndef LLONG_MAX
+#define LLONG_MAX __LONG_LONG_MAX__
+#endif
+#ifndef LLONG_MIN
+#define LLONG_MIN (-LLONG_MAX - 1LL)
+#endif
+#ifndef ULLONG_MAX
+#define ULLONG_MAX (LLONG_MAX * 2ULL + 1ULL)
+#endif
+
 #ifndef IPV6_TCLASS
 #define IPV6_TCLASS 67
 #endif
