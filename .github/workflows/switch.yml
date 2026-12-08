@@ -130,7 +130,7 @@ jobs:
             g++ pkg-config libssl-dev libglib2.0-dev libxxhash-dev zlib1g-dev \
             libgl1-mesa-dev libegl1-mesa-dev libfontconfig1-dev libfreetype-dev libxkbcommon-dev \
             libvulkan-dev libdbus-1-dev libboost-dev libfmt-dev \
-            gobject-introspection libgirepository1.0-dev >/dev/null
+            gobject-introspection libgirepository1.0-dev ccache >/dev/null
           python3 -m pip install --quiet --break-system-packages aqtinstall || python3 -m pip install --quiet aqtinstall
           # qtshadertools: qsb compiles the app's QRhi shaders.
           python3 -m aqt install-qt linux desktop 6.11.2 linux_gcc_64 -m qtshadertools -O /opt/qt-host > /dev/null
@@ -152,6 +152,15 @@ jobs:
 
       - name: Apply Switch patches to submodules
         run: bash switch/apply-patches.sh
+
+      # The full build outlasts one runner; ccache carries what got compiled
+      # over to the next run.
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ayugram-ccache-${{ github.run_id }}
+          restore-keys: ayugram-ccache-
 
       - name: Code generators (for this machine)
         shell: bash
@@ -178,6 +187,8 @@ jobs:
             -DPKG_CONFIG_EXECUTABLE="$(command -v pkg-config)" \
             -DCMAKE_TOOLCHAIN_FILE=/opt/devkitpro/cmake/Switch.cmake \
             -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_PREFIX_PATH="/opt/qt-switch;/opt/switch-deps" \
             -DCMAKE_FIND_ROOT_PATH="/opt/qt-switch;/opt/switch-deps;/opt/devkitpro/portlibs/switch" \
             -DQT_HOST_PATH="$QT_HOST" \
@@ -191,14 +202,34 @@ jobs:
         shell: bash
         run: |
           set +e
-          cmake --build build-nx --parallel -- -k 0 > build-nx.log 2>&1
+          export CCACHE_DIR="$PWD/.ccache" CCACHE_MAXSIZE=4G CCACHE_COMPRESS=1
+          ccache -z
+          # Memory and disk every minute: the runner was killed mid-build once.
+          ( while true; do
+              { date +%T; free -m | sed -n 2p; df -h . | tail -1; } >> resources.log
+              sleep 60
+            done ) &
+          monitor=$!
+          # Stop before the runner gives up, so the cache and logs get saved.
+          timeout 200m cmake --build build-nx -- -j3 -k 0 > build-nx.log 2>&1
           status=$?
+          kill $monitor
+          ccache -s
+          tail -5 resources.log
+          grep -E "^\[[0-9]+/[0-9]+\]" build-nx.log | tail -1
           echo "== errors by file"
           grep -E "error:" build-nx.log | sed -E 's/:[0-9]+:[0-9]+: error:.*//' | sort | uniq -c | sort -rn | head -60
           echo "== first errors"
           grep -E "error:|undefined reference" build-nx.log | sort -u | head -200
           tail -30 build-nx.log
           exit $status
+
+      - name: Save the compiler cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ayugram-ccache-${{ github.run_id }}
 
       - name: Keep the AyuGram build logs
         if: always()
@@ -208,4 +239,5 @@ jobs:
           path: |
             configure-nx.log
             build-nx.log
+            resources.log
           if-no-files-found: ignore
