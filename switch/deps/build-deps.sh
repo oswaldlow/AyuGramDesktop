@@ -136,7 +136,7 @@ build_libvpx() {
     mkdir -p "$WORK/libvpx-build"
     cd "$WORK/libvpx-build"
     CROSS=aarch64-none-elf- \
-    CFLAGS="$ARCH -O2 -I/opt/devkitpro/libnx/include -I$HERE/include" \
+    CFLAGS="$ARCH -O2 -I/opt/devkitpro/libnx/include -I$HERE/include -Dsync=vpx_newlib_sync" \
     CXXFLAGS="$ARCH -O2 -I/opt/devkitpro/libnx/include -I$HERE/include" \
     "$WORK/libvpx/configure" --target=generic-gnu --prefix="$DEPS_PREFIX" \
         --enable-static --disable-shared --disable-examples --disable-tools \
