@@ -95,6 +95,10 @@ if (HORIZON)
         ${CMAKE_SOURCE_DIR}/switch/app/horizon_app_init.cpp
         ${CMAKE_SOURCE_DIR}/switch/app/horizon_posix.cpp
     )
+    # No POSIX advisory locks on the Switch (fcntl F_SETLK fails, which
+    # SQLite reports as "disk I/O error"); only this process uses the DB.
+    set_source_files_properties(${src_loc}/ayu/libs/sqlite/sqlite3.c PROPERTIES
+        COMPILE_DEFINITIONS "SQLITE_DEFAULT_UNIX_VFS=\"unix-none\"")
 endif()
 
 target_link_libraries(Telegram
