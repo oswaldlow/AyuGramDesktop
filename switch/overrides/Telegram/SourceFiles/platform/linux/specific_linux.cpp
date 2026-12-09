@@ -63,7 +63,11 @@ QString ExecutablePathForShortcuts() {
 } // namespace Platform
 
 QString psAppDataPath() {
-	return u"sdmc:/switch/AyuGram/"_q;
+	// No "sdmc:" here: Qt takes "sdmc:/..." for a relative path and puts
+	// the working directory in front, and newlib then dereferences an
+	// unknown device ("/switch/sdmc") in mkdir(). Paths with no device go
+	// to the SD card, libnx's default device.
+	return u"/switch/AyuGram/"_q;
 }
 
 int psCleanup() {
