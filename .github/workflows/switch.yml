@@ -213,7 +213,7 @@ jobs:
           # precompiled header (70% of them) was uncacheable. The .gch comes
           # out of the cache itself, so it is the same file from run to run;
           # only its timestamps are new.
-          export CCACHE_DIR="$PWD/.ccache" CCACHE_MAXSIZE=5G CCACHE_COMPRESS=1 \
+          export CCACHE_DIR="$PWD/.ccache" CCACHE_MAXSIZE=8G CCACHE_COMPRESS=1 \
             CCACHE_BASEDIR="$PWD" \
             CCACHE_SLOPPINESS=pch_defines,time_macros,include_file_mtime,include_file_ctime
           ccache -z
