@@ -209,7 +209,13 @@ jobs:
             && mkswap /swapfile-nx >/dev/null && swapon /swapfile-nx \
             || echo "::warning::no swap"
           free -m
-          export CCACHE_DIR="$PWD/.ccache" CCACHE_MAXSIZE=4G CCACHE_COMPRESS=1
+          # Without pch_defines/time_macros every compile that uses a
+          # precompiled header (70% of them) was uncacheable. The .gch comes
+          # out of the cache itself, so it is the same file from run to run;
+          # only its timestamps are new.
+          export CCACHE_DIR="$PWD/.ccache" CCACHE_MAXSIZE=5G CCACHE_COMPRESS=1 \
+            CCACHE_BASEDIR="$PWD" \
+            CCACHE_SLOPPINESS=pch_defines,time_macros,include_file_mtime,include_file_ctime
           ccache -z
           # Memory and disk every minute: the runner was killed mid-build once.
           ( while true; do

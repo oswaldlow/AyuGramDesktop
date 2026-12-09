@@ -5,6 +5,9 @@
 #include <switch.h>
 
 #include <string.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/stat.h>
 
 extern "C" {
 extern int __system_argc;
@@ -37,6 +40,44 @@ extern "C" char *__wrap_getcwd(char *buffer, size_t size) {
 	return result;
 }
 
+namespace Horizon {
+namespace {
+
+struct ApiCredentials {
+	int id = 0;
+	char hash[64] = { 0 };
+};
+
+const ApiCredentials &ReadApiCredentials() {
+	static const auto result = [] {
+		auto credentials = ApiCredentials();
+		if (const auto f = fopen("sdmc:/switch/AyuGram/api.txt", "r")) {
+			if (fscanf(f, "%d %63s", &credentials.id, credentials.hash) != 2
+				|| credentials.id <= 0
+				|| strlen(credentials.hash) != 32) {
+				credentials = ApiCredentials();
+			}
+			fclose(f);
+		}
+		return credentials;
+	}();
+	return result;
+}
+
+} // namespace
+
+int ReadApiId(int fallback) {
+	const auto &credentials = ReadApiCredentials();
+	return credentials.id ? credentials.id : fallback;
+}
+
+const char *ReadApiHash(const char *fallback) {
+	const auto &credentials = ReadApiCredentials();
+	return credentials.id ? credentials.hash : fallback;
+}
+
+} // namespace Horizon
+
 extern "C" void userAppInit(void) {
 	// The executable's path, as Qt reads it from argv[0].
 	if (__system_argc > 0) {
@@ -54,6 +95,13 @@ extern "C" void userAppInit(void) {
 	}
 	// The keyboard's dictionaries, in romfs:/ime.
 	romfsInit();
+
+	// Qt's temp dir (QLockFile of the single instance check, downloads)
+	// would be /tmp, which the SD card does not have.
+	mkdir("sdmc:/switch/AyuGram", 0777); // before the cwd is set up
+	mkdir("sdmc:/switch/AyuGram/tmp", 0777);
+	setenv("TMPDIR", "/switch/AyuGram/tmp", 1);
+	setenv("HOME", "/switch/AyuGram", 1);
 }
 
 extern "C" void userAppExit(void) {

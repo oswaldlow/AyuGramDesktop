@@ -11,6 +11,21 @@ index 35f68dd..bc65deb 100644
      include(${cmake_helpers_loc}/external/glib/generate_dbus.cmake)
      generate_dbus(lib_base org.freedesktop. XdgDBus ${src_loc}/base/platform/linux/org.freedesktop.DBus.xml)
      generate_dbus(lib_base org.a11y. AtSpi ${src_loc}/base/platform/linux/org.a11y.Status.xml)
+diff --git a/base/file_lock_posix.cpp b/base/file_lock_posix.cpp
+index c6efcd5..787e87b 100644
+--- a/base/file_lock_posix.cpp
++++ b/base/file_lock_posix.cpp
+@@ -58,6 +58,10 @@ FileLock::Lock::Result FileLock::Lock::Acquire(const QFile &file) {
+ 	if (!descriptor || !file.isOpen()) {
+ 		return Descriptor{ 0 };
+ 	}
++#ifdef DESKTOP_APP_HORIZON
++	// No fcntl locks on the Switch, and no other process to lock out.
++	return Descriptor{ descriptor };
++#endif // DESKTOP_APP_HORIZON
+ 	while (true) {
+ 		struct flock lock;
+ 		lock.l_type = F_WRLCK;
 diff --git a/base/single_instance.cpp b/base/single_instance.cpp
 index b8af943..8405383 100644
 --- a/base/single_instance.cpp
