@@ -244,6 +244,7 @@ jobs:
           name: AyuGram-nro
           path: |
             build-nx/**/*.nro
+            build-nx/**/AyuGram.elf
           if-no-files-found: error
 
       - name: Keep the AyuGram build logs
